@@ -3,6 +3,7 @@ package com.karta.budget.ui.auth
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Visibility
@@ -47,7 +47,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -58,11 +61,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.karta.budget.R
 import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 
 private val KartaEmerald = Color(0xFF1B6B46)
-private val AuthFeatureHighlights = listOf("Card Limits", "Smart Tracking", "Cloud Sync")
+private val AuthFeatureHighlights = listOf("Card Limits", "Smart Tracking")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -85,10 +89,8 @@ fun AuthScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.Center
     ) {
-        Spacer(modifier = Modifier.height(8.dp))
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -101,20 +103,14 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = KartaEmerald,
-                    modifier = Modifier.size(54.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.karta_icon),
+                    contentDescription = "Karta",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                )
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -219,9 +215,9 @@ fun AuthScreen(
 
                     Text(
                         text = if (state.mode == AuthMode.LOGIN) {
-                            "Sign in with your username and 4–6 digit PIN to restore your synced vault."
+                            "Sign in with your username and PIN to access your account."
                         } else {
-                            "Choose a unique username and 4–6 digit PIN for encrypted Neon cloud sync."
+                            "Choose a unique username and 4–6 digit PIN to create your account."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -261,7 +257,11 @@ fun AuthScreen(
                         value = state.pin,
                         onValueChange = onPinChange,
                         enabled = !state.isLoading,
-                        label = { Text("PIN (4–6 digits)") },
+                        label = {
+                            Text(
+                                if (state.mode == AuthMode.LOGIN) "PIN" else "PIN (4–6 digits)"
+                            )
+                        },
                         placeholder = { Text("••••") },
                         leadingIcon = {
                             Icon(
@@ -346,29 +346,6 @@ fun AuthScreen(
                     }
                 }
             }
-        }
-
-        // Trust Footer
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 20.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Lock,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.size(6.dp))
-            Text(
-                text = "Encrypted PIN sync • Offline-first local vault",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
         }
     }
 }

@@ -18,8 +18,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    await ensureSchema();
-
     const rawUsername = req.body?.username;
     const syncPin = req.body?.syncPin;
     const mode = parseAuthMode(req.body?.mode);
@@ -35,6 +33,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!mode) {
       return res.status(400).json({ error: 'Mode must be "signup" or "login"' });
     }
+
+    await ensureSchema();
 
     const normalizedUsername = rawUsername.trim().toLowerCase();
     const sql = getSql();

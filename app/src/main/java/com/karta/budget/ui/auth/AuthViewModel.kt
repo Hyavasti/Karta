@@ -90,16 +90,24 @@ class AuthViewModel(
             )
             result.onFailure { error ->
                 val message = error.message ?: "Unable to connect. Please try again."
-                val isUsernameIssue = message.contains("username", ignoreCase = true) ||
-                    message.contains("account not found", ignoreCase = true)
-                val isPinIssue = message.contains("pin", ignoreCase = true)
+                val isCredentialError = current.mode == AuthMode.LOGIN && (
+                    message.contains("account not found", ignoreCase = true) ||
+                        message.contains("invalid pin", ignoreCase = true) ||
+                        message.contains("invalid", ignoreCase = true)
+                    )
+                val isUsernameTaken = current.mode == AuthMode.SIGN_UP &&
+                    message.contains("already taken", ignoreCase = true)
 
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        usernameError = if (isUsernameIssue) message else null,
-                        pinError = if (!isUsernameIssue && isPinIssue) message else null,
-                        errorMessage = if (!isUsernameIssue && !isPinIssue) message else null
+                        usernameError = when {
+                            isCredentialError -> "Invalid username or PIN"
+                            isUsernameTaken -> message
+                            else -> null
+                        },
+                        pinError = if (isCredentialError) "Invalid username or PIN" else null,
+                        errorMessage = if (!isCredentialError && !isUsernameTaken) message else null
                     )
                 }
             }

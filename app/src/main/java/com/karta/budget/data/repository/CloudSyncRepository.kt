@@ -1,6 +1,7 @@
 package com.karta.budget.data.repository
 
 import androidx.room.withTransaction
+import com.google.gson.JsonParser
 import com.karta.budget.data.local.AppDatabase
 import com.karta.budget.data.local.entity.CardEntity
 import com.karta.budget.data.local.entity.CashEntryEntity
@@ -24,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 data class CloudSyncResult(
     val syncedAt: Long,
@@ -68,16 +70,20 @@ class CloudSyncRepository(
         val cashEntries = database.cashDao().observeAllEntries().first()
         val subscriptions = database.subscriptionDao().observeAllSubscriptions().first()
 
-        val response = api.push(
-            SyncPushRequest(
-                accountId = accountId,
-                syncPin = prefs.syncPin.trim(),
-                cards = cards.map { it.toDto() },
-                expenses = expenses.map { it.toDto() },
-                cashEntries = cashEntries.map { it.toDto() },
-                subscriptions = subscriptions.map { it.toDto() }
+        val response = try {
+            api.push(
+                SyncPushRequest(
+                    accountId = accountId,
+                    syncPin = prefs.syncPin.trim(),
+                    cards = cards.map { it.toDto() },
+                    expenses = expenses.map { it.toDto() },
+                    cashEntries = cashEntries.map { it.toDto() },
+                    subscriptions = subscriptions.map { it.toDto() }
+                )
             )
-        )
+        } catch (e: HttpException) {
+            throw IllegalStateException(parseHttpError(e) ?: "Backup failed (HTTP ${e.code()}).")
+        }
 
         preferencesRepository.updateSyncStatus(
             accountId = accountId,
@@ -91,7 +97,7 @@ class CloudSyncRepository(
 
         CloudSyncResult(
             syncedAt = response.syncedAt,
-            message = "Backed up $totalRecords records to Neon"
+            message = "Backed up $totalRecords records"
         )
     }
 
@@ -105,12 +111,16 @@ class CloudSyncRepository(
             syncPin = prefs.syncPin.trim()
         )
 
-        val pulled = api.pull(
-            SyncPullRequest(
-                accountId = accountId,
-                syncPin = prefs.syncPin.trim()
+        val pulled = try {
+            api.pull(
+                SyncPullRequest(
+                    accountId = accountId,
+                    syncPin = prefs.syncPin.trim()
+                )
             )
-        )
+        } catch (e: HttpException) {
+            throw IllegalStateException(parseHttpError(e) ?: "Sync failed (HTTP ${e.code()}).")
+        }
 
         database.withTransaction {
             database.expenseDao().deleteAll()
@@ -144,7 +154,7 @@ class CloudSyncRepository(
 
         CloudSyncResult(
             syncedAt = pulled.pulledAt,
-            message = "Restored $totalRecords records from Neon"
+            message = "Restored $totalRecords records"
         )
     }
 
@@ -172,6 +182,12 @@ class CloudSyncRepository(
             "Enter a 4–6 digit Sync PIN."
         }
     }
+
+    private fun parseHttpError(exception: HttpException): String? = runCatching {
+        val rawBody = exception.response()?.errorBody()?.string() ?: return@runCatching null
+        val json = JsonParser.parseString(rawBody).asJsonObject
+        json.get("error")?.asString?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 
     private fun CardEntity.toDto() = CardSyncDto(
         id = id,

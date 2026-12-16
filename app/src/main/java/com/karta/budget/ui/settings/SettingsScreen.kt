@@ -342,12 +342,12 @@ private fun CloudSyncSectionCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Cloud Sync (Neon)",
+                    text = "Backup & Restore",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Offline-first Room storage with optional encrypted Neon backup",
+                    text = "Offline-first local storage with optional encrypted backup",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -412,7 +412,7 @@ private fun CloudSyncSectionCard(
                         .defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text(
-                        text = "Restore from Cloud",
+                        text = "Restore Backup",
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

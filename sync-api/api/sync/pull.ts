@@ -10,8 +10,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    await ensureSchema();
-
     const accountId = req.body?.accountId;
     const syncPin = req.body?.syncPin;
 
@@ -21,6 +19,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!isValidSyncPin(syncPin)) {
       return res.status(400).json({ error: 'Sync PIN must be 4 to 6 digits' });
     }
+
+    await ensureSchema();
 
     const authorized = await verifyAccountCredentials(accountId, syncPin);
     if (!authorized) {

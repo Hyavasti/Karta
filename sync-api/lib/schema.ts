@@ -16,6 +16,13 @@ export async function ensureSchema(): Promise<void> {
   `;
 
   await sql`
+    ALTER TABLE karta_users
+    ADD COLUMN IF NOT EXISTS account_id TEXT,
+    ADD COLUMN IF NOT EXISTS sync_pin_hash TEXT,
+    ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  `;
+
+  await sql`
     CREATE TABLE IF NOT EXISTS karta_cards (
       account_id TEXT NOT NULL REFERENCES karta_users(account_id) ON DELETE CASCADE,
       local_id BIGINT NOT NULL,
