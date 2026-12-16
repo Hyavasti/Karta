@@ -1,0 +1,17 @@
+{
+  "name": "karta-sync-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serverless Neon PostgreSQL sync bridge for Karta",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@vercel/node": "^4.0.0",
+    "typescript": "^5.7.2"
+  }
+}

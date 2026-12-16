@@ -1,0 +1,414 @@
+package com.karta.budget.ui.navigation
+
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.DonutLarge
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.karta.budget.data.repository.CardRepository
+import com.karta.budget.data.repository.CashRepository
+import com.karta.budget.data.repository.CloudSyncRepository
+import com.karta.budget.data.repository.ExpenseRepository
+import com.karta.budget.data.repository.SubscriptionRepository
+import com.karta.budget.ui.add_expense.AddExpenseBottomSheet
+import com.karta.budget.ui.add_expense.AddExpenseViewModel
+import com.karta.budget.ui.cards.CardDetailScreen
+import com.karta.budget.ui.cards.CardsScreen
+import com.karta.budget.ui.cards.CardsViewModel
+import com.karta.budget.ui.cash.AddCashBottomSheet
+import com.karta.budget.ui.cash.CashScreen
+import com.karta.budget.ui.cash.CashViewModel
+import com.karta.budget.ui.overview.OverviewScreen
+import com.karta.budget.ui.overview.OverviewViewModel
+import com.karta.budget.ui.settings.SettingsScreen
+import com.karta.budget.ui.settings.SettingsViewModel
+import com.karta.budget.ui.settings.UserPreferencesRepository
+import com.karta.budget.ui.subscriptions.AddSubscriptionBottomSheet
+import com.karta.budget.ui.subscriptions.AddSubscriptionViewModel
+import com.karta.budget.ui.subscriptions.SubscriptionsScreen
+import com.karta.budget.ui.subscriptions.SubscriptionsViewModel
+import com.karta.budget.ui.theme.KartaHairlineBorderWidth
+
+private const val CARD_DETAIL_ROUTE = "card_detail/{cardId}"
+
+private enum class KartaDestination(
+    val route: String,
+    val label: String,
+    val icon: ImageVector
+) {
+    OVERVIEW("overview", "Overview", Icons.Outlined.DonutLarge),
+    CASH("cash", "Cash", Icons.Outlined.Payments),
+    CARDS("cards", "Cards", Icons.Outlined.CreditCard),
+    SUBSCRIPTIONS("subscriptions", "Subscriptions", Icons.Outlined.Autorenew),
+    SETTINGS("settings", "Settings", Icons.Outlined.Settings)
+}
+
+@Composable
+fun KartaNavHost(
+    expenseRepository: ExpenseRepository,
+    cashRepository: CashRepository,
+    cardRepository: CardRepository,
+    subscriptionRepository: SubscriptionRepository,
+    preferencesRepository: UserPreferencesRepository,
+    cloudSyncRepository: CloudSyncRepository,
+    username: String,
+    modifier: Modifier = Modifier
+) {
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    var showAddExpenseSheet by remember { mutableStateOf(false) }
+    var showAddCashSheet by remember { mutableStateOf(false) }
+    var showAddSubscriptionSheet by remember { mutableStateOf(false) }
+    var showAddCardDialog by remember { mutableStateOf(false) }
+
+    val showChrome = currentRoute != CARD_DETAIL_ROUTE
+    val showFab = currentRoute == KartaDestination.OVERVIEW.route ||
+        currentRoute == KartaDestination.CASH.route ||
+        currentRoute == KartaDestination.CARDS.route ||
+        currentRoute == KartaDestination.SUBSCRIPTIONS.route
+
+    val configuration = LocalConfiguration.current
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val useRail = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            maxWidth >= 600.dp
+        val isNarrowPhone = maxWidth < 390.dp
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            floatingActionButton = {
+                if (showFab) {
+                    FloatingActionButton(
+                        onClick = {
+                            when (currentRoute) {
+                                KartaDestination.CASH.route -> showAddCashSheet = true
+                                KartaDestination.SUBSCRIPTIONS.route -> showAddSubscriptionSheet = true
+                                KartaDestination.CARDS.route -> showAddCardDialog = true
+                                else -> showAddExpenseSheet = true
+                            }
+                        },
+                        shape = CircleShape,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = when (currentRoute) {
+                                KartaDestination.CASH.route -> "Add cash"
+                                KartaDestination.SUBSCRIPTIONS.route -> "Add subscription"
+                                KartaDestination.CARDS.route -> "Add card"
+                                else -> "Add expense"
+                            }
+                        )
+                    }
+                }
+            },
+            bottomBar = {
+                if (showChrome && !useRail) {
+                    Column {
+                        HorizontalDivider(
+                            thickness = KartaHairlineBorderWidth,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                            KartaDestination.entries.forEach { destination ->
+                                val selected = currentRoute == destination.route
+                                NavigationBarItem(
+                                    selected = selected,
+                                    alwaysShowLabel = !isNarrowPhone,
+                                    onClick = {
+                                        navController.navigate(destination.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector = destination.icon,
+                                            contentDescription = destination.label,
+                                            modifier = Modifier.size(if (isNarrowPhone) 20.dp else 24.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = destination.label,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        indicatorColor = MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (showChrome && useRail) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        KartaDestination.entries.forEach { destination ->
+                            val selected = currentRoute == destination.route
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(destination.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = destination.icon,
+                                        contentDescription = destination.label
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = destination.label,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    indicatorColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            )
+                        }
+                    }
+                    VerticalDivider(
+                        thickness = KartaHairlineBorderWidth,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+
+                NavHost(
+                    navController = navController,
+                    startDestination = KartaDestination.OVERVIEW.route,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    composable(KartaDestination.OVERVIEW.route) {
+                        val viewModel: OverviewViewModel = viewModel(
+                            factory = OverviewViewModel.provideFactory(
+                                expenseRepository = expenseRepository,
+                                cardRepository = cardRepository
+                            )
+                        )
+                        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+                        OverviewScreen(
+                            uiState = uiState,
+                            username = username,
+                            onTimeRangeSelected = viewModel::selectTimeRange,
+                            onCategoryFilterSelected = viewModel::selectCategoryFilter,
+                            onClearCategoryFilter = viewModel::clearCategoryFilter,
+                            onRetry = viewModel::retry
+                        )
+                    }
+
+                    composable(KartaDestination.CASH.route) {
+                        val cashViewModel: CashViewModel = viewModel(
+                            factory = CashViewModel.provideFactory(cashRepository)
+                        )
+                        val uiState by cashViewModel.uiState.collectAsStateWithLifecycle()
+
+                        CashScreen(
+                            uiState = uiState,
+                            onOpenAddCash = { showAddCashSheet = true },
+                            onDeleteCashEntry = cashViewModel::deleteCashEntry
+                        )
+                    }
+
+                    composable(KartaDestination.CARDS.route) {
+                        val cardsViewModel: CardsViewModel = viewModel(
+                            factory = CardsViewModel.provideFactory(cardRepository)
+                        )
+                        val summaries by cardsViewModel.cardSummaries.collectAsStateWithLifecycle()
+
+                        CardsScreen(
+                            summaries = summaries,
+                            showAddDialog = showAddCardDialog,
+                            onOpenAddDialog = { showAddCardDialog = true },
+                            onDismissAddDialog = { showAddCardDialog = false },
+                            onCardClick = { cardId ->
+                                navController.navigate("card_detail/$cardId")
+                            },
+                            onAddCard = cardsViewModel::addCard,
+                            onDeleteCard = cardsViewModel::deleteCard
+                        )
+                    }
+
+                    composable(
+                        route = CARD_DETAIL_ROUTE,
+                        arguments = listOf(navArgument("cardId") { type = NavType.LongType })
+                    ) { backStackEntry ->
+                        val cardId = backStackEntry.arguments?.getLong("cardId") ?: return@composable
+                        val cardsViewModel: CardsViewModel = viewModel(
+                            factory = CardsViewModel.provideFactory(cardRepository)
+                        )
+                        val detail by cardsViewModel.observeCardDetail(cardId)
+                            .collectAsStateWithLifecycle(initialValue = null)
+
+                        CardDetailScreen(
+                            detail = detail,
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(KartaDestination.SUBSCRIPTIONS.route) {
+                        val subscriptionsViewModel: SubscriptionsViewModel = viewModel(
+                            factory = SubscriptionsViewModel.provideFactory(
+                                subscriptionRepository = subscriptionRepository,
+                                cardRepository = cardRepository
+                            )
+                        )
+                        val uiState by subscriptionsViewModel.uiState.collectAsStateWithLifecycle()
+
+                        SubscriptionsScreen(
+                            uiState = uiState,
+                            onDeleteSubscription = subscriptionsViewModel::deleteSubscription
+                        )
+                    }
+
+                    composable(KartaDestination.SETTINGS.route) {
+                        val settingsViewModel: SettingsViewModel = viewModel(
+                            factory = SettingsViewModel.provideFactory(
+                                preferencesRepository = preferencesRepository,
+                                cloudSyncRepository = cloudSyncRepository
+                            )
+                        )
+                        val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
+
+                        SettingsScreen(
+                            state = state,
+                            onThemeModeSelected = settingsViewModel::setThemeMode,
+                            onAccentColorSelected = settingsViewModel::setAccentColor,
+                            onCurrencySelected = settingsViewModel::setCurrency,
+                            onStartEditProfile = settingsViewModel::startEditingProfile,
+                            onCancelEditProfile = settingsViewModel::cancelEditingProfile,
+                            onUsernameChange = settingsViewModel::onUsernameDraftChange,
+                            onSaveProfile = settingsViewModel::saveProfile,
+                            onSyncPinChange = settingsViewModel::onSyncPinChange,
+                            onSyncServerUrlChange = settingsViewModel::onSyncServerUrlChange,
+                            onBackupNow = settingsViewModel::backupNow,
+                            onRestoreFromCloud = settingsViewModel::restoreFromCloud
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddExpenseSheet) {
+        val addExpenseViewModel: AddExpenseViewModel = viewModel(
+            factory = AddExpenseViewModel.provideFactory(
+                expenseRepository = expenseRepository,
+                cardRepository = cardRepository
+            )
+        )
+        AddExpenseBottomSheet(
+            viewModel = addExpenseViewModel,
+            onDismiss = { showAddExpenseSheet = false }
+        )
+    }
+
+    if (showAddCashSheet) {
+        val cashViewModel: CashViewModel = viewModel(
+            factory = CashViewModel.provideFactory(cashRepository)
+        )
+        AddCashBottomSheet(
+            onDismiss = { showAddCashSheet = false },
+            onConfirm = cashViewModel::addCash
+        )
+    }
+
+    if (showAddSubscriptionSheet) {
+        val addSubscriptionViewModel: AddSubscriptionViewModel = viewModel(
+            factory = AddSubscriptionViewModel.provideFactory(
+                subscriptionRepository = subscriptionRepository,
+                cardRepository = cardRepository
+            )
+        )
+        AddSubscriptionBottomSheet(
+            viewModel = addSubscriptionViewModel,
+            onDismiss = { showAddSubscriptionSheet = false }
+        )
+    }
+}

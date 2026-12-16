@@ -1,0 +1,293 @@
+package com.karta.budget.ui.cards
+
+import com.karta.budget.ui.settings.LocalAppCurrency
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.karta.budget.ui.theme.KartaHairlineBorderWidth
+import com.karta.budget.ui.theme.KartaNumericTextStyles
+
+private val CardAccentOptions = listOf(
+    "#6BA4E8",
+    "#6BC48D",
+    "#A98AE8",
+    "#E58F65",
+    "#E378A1",
+    "#8E929B"
+)
+
+@Composable
+fun AddCardDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (
+        cardName: String,
+        lastFourDigits: String,
+        spendingLimit: Double,
+        accentHex: String,
+        expirationDate: String
+    ) -> Unit
+) {
+    var cardName by remember { mutableStateOf("") }
+    var lastFour by remember { mutableStateOf("") }
+    var expirationDigits by remember { mutableStateOf("") }
+    var limitInput by remember { mutableStateOf("") }
+    var selectedHex by remember { mutableStateOf(CardAccentOptions.first()) }
+
+    var nameError by remember { mutableStateOf<String?>(null) }
+    var digitsError by remember { mutableStateOf<String?>(null) }
+    var expirationError by remember { mutableStateOf<String?>(null) }
+    var limitError by remember { mutableStateOf<String?>(null) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Add Card",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                OutlinedTextField(
+                    value = cardName,
+                    onValueChange = {
+                        cardName = it
+                        nameError = null
+                    },
+                    label = { Text("Card name") },
+                    placeholder = { Text("Chase Sapphire, Daily Debit...") },
+                    singleLine = true,
+                    isError = nameError != null,
+                    supportingText = nameError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = lastFour,
+                        onValueChange = { input ->
+                            lastFour = input.filter { it.isDigit() }.take(4)
+                            digitsError = null
+                        },
+                        label = { Text("Last 4") },
+                        placeholder = { Text("1234") },
+                        singleLine = true,
+                        isError = digitsError != null,
+                        supportingText = digitsError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = expirationDigits,
+                        onValueChange = { input ->
+                            expirationDigits = input.filter { it.isDigit() }.take(4)
+                            expirationError = null
+                        },
+                        label = { Text("Exp (MM/YY)") },
+                        placeholder = { Text("00/00") },
+                        visualTransformation = ExpirationDateVisualTransformation(),
+                        singleLine = true,
+                        isError = expirationError != null,
+                        supportingText = expirationError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = limitInput,
+                    onValueChange = { input ->
+                        val sanitized = input.filter { it.isDigit() || it == '.' }
+                        if (sanitized.count { it == '.' } <= 1) {
+                            limitInput = sanitized
+                            limitError = null
+                        }
+                    },
+                    label = { Text("Spending limit") },
+                    placeholder = { Text("1500.00") },
+                    prefix = {
+                        val currency = LocalAppCurrency.current
+                        Text(
+                            text = "${currency.symbol} ",
+                            style = KartaNumericTextStyles.rowAmount,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    singleLine = true,
+                    isError = limitError != null,
+                    supportingText = limitError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Accent color",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CardAccentOptions.forEachIndexed { index, hex ->
+                            val swatchColor = Color(android.graphics.Color.parseColor(hex))
+                            val isSelected = hex == selectedHex
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor)
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .clickable { selectedHex = hex }
+                                    .semantics {
+                                        contentDescription = "Card accent option ${index + 1}"
+                                    }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Button(
+                        onClick = {
+                            val trimmedName = cardName.trim()
+                            val parsedLimit = limitInput.toDoubleOrNull()
+
+                            nameError = if (trimmedName.isBlank()) "Enter a card name" else null
+                            digitsError = if (lastFour.length != 4) "4 digits" else null
+                            expirationError = if (!ExpirationDateVisualTransformation.isValidMmYy(expirationDigits)) {
+                                "Valid MM/YY"
+                            } else {
+                                null
+                            }
+                            limitError = if (parsedLimit == null || parsedLimit <= 0.0) {
+                                "Enter a limit greater than 0"
+                            } else {
+                                null
+                            }
+
+                            if (
+                                nameError == null &&
+                                digitsError == null &&
+                                expirationError == null &&
+                                limitError == null
+                            ) {
+                                onConfirm(
+                                    trimmedName,
+                                    lastFour,
+                                    parsedLimit!!,
+                                    selectedHex,
+                                    ExpirationDateVisualTransformation.formatMmYy(expirationDigits)
+                                )
+                            }
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                    ) {
+                        Text("Save Card")
+                    }
+                }
+            }
+        }
+    }
+}

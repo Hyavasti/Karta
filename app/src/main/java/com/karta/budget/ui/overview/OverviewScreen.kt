@@ -1,0 +1,563 @@
+package com.karta.budget.ui.overview
+
+import com.karta.budget.ui.settings.LocalAppCurrency
+
+import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.karta.budget.domain.model.CategoryTotal
+import com.karta.budget.domain.model.ExpenseCategory
+import com.karta.budget.domain.model.TimeRangeFilter
+import com.karta.budget.ui.components.ChartFilterDropdown
+import com.karta.budget.ui.components.ExpenseDonutChart
+import com.karta.budget.ui.components.ExpenseListItem
+import com.karta.budget.ui.theme.KartaHairlineBorderWidth
+import com.karta.budget.ui.theme.KartaNumericTextStyles
+import com.karta.budget.ui.theme.accentColor
+
+@Composable
+fun OverviewScreen(
+    uiState: OverviewUiState,
+    username: String,
+    onTimeRangeSelected: (TimeRangeFilter) -> Unit,
+    onCategoryFilterSelected: (OverviewCategoryFilter) -> Unit,
+    onClearCategoryFilter: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val configuration = LocalConfiguration.current
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isTwoPane = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            maxWidth >= 600.dp
+
+        if (isTwoPane) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Left pane: Header and Donut Chart
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.46f)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    item(key = "header_land") {
+                        OverviewHeader(
+                            username = username,
+                            modifier = Modifier.padding(horizontal = 20.dp)
+                        )
+                    }
+                    when (val content = uiState.content) {
+                        OverviewContentState.Loading -> item(key = "loading_chart_land") {
+                            OverviewChartPlaceholder(modifier = Modifier.padding(horizontal = 20.dp))
+                        }
+
+                        is OverviewContentState.Error -> item(key = "error_land") {
+                            OverviewErrorState(
+                                message = content.message,
+                                onRetry = onRetry,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+
+                        is OverviewContentState.Empty -> item(key = "donut_empty_land") {
+                            DonutChartCard(
+                                totalAmount = content.totalAmount,
+                                breakdown = content.breakdown,
+                                selectedRange = uiState.selectedRange,
+                                selectedCategoryFilter = uiState.selectedCategoryFilter,
+                                customOtherLabels = uiState.customOtherLabels,
+                                selectedCategory = uiState.selectedCategory,
+                                onTimeRangeSelected = onTimeRangeSelected,
+                                onCategoryFilterSelected = onCategoryFilterSelected,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+
+                        is OverviewContentState.Populated -> item(key = "donut_pop_land") {
+                            DonutChartCard(
+                                totalAmount = content.totalAmount,
+                                breakdown = content.breakdown,
+                                selectedRange = uiState.selectedRange,
+                                selectedCategoryFilter = uiState.selectedCategoryFilter,
+                                customOtherLabels = uiState.customOtherLabels,
+                                selectedCategory = uiState.selectedCategory,
+                                onTimeRangeSelected = onTimeRangeSelected,
+                                onCategoryFilterSelected = onCategoryFilterSelected,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Right pane: Expense feed
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.54f)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    when (val content = uiState.content) {
+                        OverviewContentState.Loading -> item(key = "loading_list_land") {
+                            OverviewListPlaceholder(modifier = Modifier.padding(horizontal = 20.dp))
+                        }
+
+                        is OverviewContentState.Error -> Unit
+
+                        is OverviewContentState.Empty -> {
+                            item(key = "empty_land") {
+                                OverviewEmptyState(
+                                    isFilteredByCategory = content.isFilteredByCategory,
+                                    selectedCategoryLabel = uiState.selectedCategoryFilter.label,
+                                    selectedRange = uiState.selectedRange,
+                                    onClearCategoryFilter = onClearCategoryFilter,
+                                    onExpandTimeRange = { onTimeRangeSelected(TimeRangeFilter.LAST_30_DAYS) },
+                                    modifier = Modifier.padding(horizontal = 20.dp)
+                                )
+                            }
+                        }
+
+                        is OverviewContentState.Populated -> {
+                            items(
+                                items = content.expenses,
+                                key = { expense -> expense.id }
+                            ) { expense ->
+                                val cardTag = expense.cardId?.let { id ->
+                                    content.cardTagsById[id]
+                                } ?: "Cash"
+
+                                ExpenseListItem(
+                                    expense = expense,
+                                    cardTag = cardTag,
+                                    modifier = Modifier.padding(horizontal = 20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // Portrait vertical stacked layout
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 16.dp, bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item(key = "header") {
+                    OverviewHeader(
+                        username = username,
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                }
+
+                when (val content = uiState.content) {
+                    OverviewContentState.Loading -> {
+                        item(key = "loading_chart") {
+                            OverviewChartPlaceholder(modifier = Modifier.padding(horizontal = 20.dp))
+                        }
+                        item(key = "loading_list") {
+                            OverviewListPlaceholder(modifier = Modifier.padding(horizontal = 20.dp))
+                        }
+                    }
+
+                    is OverviewContentState.Error -> {
+                        item(key = "error_state") {
+                            OverviewErrorState(
+                                message = content.message,
+                                onRetry = onRetry,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+                    }
+
+                    is OverviewContentState.Empty -> {
+                        item(key = "donut_card_empty") {
+                            DonutChartCard(
+                                totalAmount = content.totalAmount,
+                                breakdown = content.breakdown,
+                                selectedRange = uiState.selectedRange,
+                                selectedCategoryFilter = uiState.selectedCategoryFilter,
+                                customOtherLabels = uiState.customOtherLabels,
+                                selectedCategory = uiState.selectedCategory,
+                                onTimeRangeSelected = onTimeRangeSelected,
+                                onCategoryFilterSelected = onCategoryFilterSelected,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+
+                        item(key = "empty_state") {
+                            OverviewEmptyState(
+                                isFilteredByCategory = content.isFilteredByCategory,
+                                selectedCategoryLabel = uiState.selectedCategoryFilter.label,
+                                selectedRange = uiState.selectedRange,
+                                onClearCategoryFilter = onClearCategoryFilter,
+                                onExpandTimeRange = { onTimeRangeSelected(TimeRangeFilter.LAST_30_DAYS) },
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+                    }
+
+                    is OverviewContentState.Populated -> {
+                        item(key = "donut_card_populated") {
+                            DonutChartCard(
+                                totalAmount = content.totalAmount,
+                                breakdown = content.breakdown,
+                                selectedRange = uiState.selectedRange,
+                                selectedCategoryFilter = uiState.selectedCategoryFilter,
+                                customOtherLabels = uiState.customOtherLabels,
+                                selectedCategory = uiState.selectedCategory,
+                                onTimeRangeSelected = onTimeRangeSelected,
+                                onCategoryFilterSelected = onCategoryFilterSelected,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+
+                        items(
+                            items = content.expenses,
+                            key = { expense -> expense.id }
+                        ) { expense ->
+                            val cardTag = expense.cardId?.let { id ->
+                                content.cardTagsById[id]
+                            } ?: "Cash"
+
+                            ExpenseListItem(
+                                expense = expense,
+                                cardTag = cardTag,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewHeader(
+    username: String,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Karta",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (username.isNotBlank()) {
+                Text(
+                    text = "Hi, $username",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = "Spending overview",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DonutChartCard(
+    totalAmount: Double,
+    breakdown: List<CategoryTotal>,
+    selectedRange: TimeRangeFilter,
+    selectedCategoryFilter: OverviewCategoryFilter,
+    customOtherLabels: List<String>,
+    selectedCategory: ExpenseCategory?,
+    onTimeRangeSelected: (TimeRangeFilter) -> Unit,
+    onCategoryFilterSelected: (OverviewCategoryFilter) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val categoryOptions = buildList {
+        add(OverviewCategoryFilter.All)
+        ExpenseCategory.entries.forEach { add(OverviewCategoryFilter.Standard(it)) }
+        customOtherLabels.forEach { add(OverviewCategoryFilter.CustomOther(it)) }
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp, bottom = 22.dp, start = 16.dp, end = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ChartFilterDropdown(
+                    selectedLabel = selectedRange.dropdownLabel(),
+                    options = TimeRangeFilter.entries,
+                    optionLabel = { it.dropdownLabel() },
+                    isSelected = { it == selectedRange },
+                    onOptionSelected = onTimeRangeSelected,
+                    contentDescription = "Time range filter: ${selectedRange.dropdownLabel()}",
+                    modifier = Modifier.weight(1f)
+                )
+
+                ChartFilterDropdown(
+                    selectedLabel = selectedCategoryFilter.label,
+                    options = categoryOptions,
+                    optionLabel = { it.label },
+                    isSelected = { it == selectedCategoryFilter },
+                    onOptionSelected = onCategoryFilterSelected,
+                    contentDescription = "Category filter: ${selectedCategoryFilter.label}",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            ExpenseDonutChart(
+                totalAmount = totalAmount,
+                breakdown = breakdown,
+                selectedCategory = selectedCategory
+            )
+
+            if (breakdown.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(20.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val currency = LocalAppCurrency.current
+                    breakdown.take(4).forEach { item ->
+                        val formatted = currency.format(item.totalAmount)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(item.category.accentColor())
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "${item.category.displayName} ",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = formatted,
+                                style = KartaNumericTextStyles.captionAmount,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewChartPlaceholder(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(280.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size(180.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            )
+        }
+    }
+}
+
+@Composable
+private fun OverviewListPlaceholder(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        repeat(3) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+            ) {}
+        }
+    }
+}
+
+@Composable
+private fun OverviewEmptyState(
+    isFilteredByCategory: Boolean,
+    selectedCategoryLabel: String,
+    selectedRange: TimeRangeFilter,
+    onClearCategoryFilter: () -> Unit,
+    onExpandTimeRange: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (isFilteredByCategory) {
+                    "No $selectedCategoryLabel expenses"
+                } else {
+                    "No expenses yet"
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (isFilteredByCategory) {
+                    "Nothing matched this category in the selected window."
+                } else {
+                    "Expenses recorded for this period will appear here with a category breakdown."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            if (isFilteredByCategory) {
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = onClearCategoryFilter,
+                    shape = CircleShape,
+                    border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Text(text = "Clear category filter")
+                }
+            } else if (selectedRange != TimeRangeFilter.LAST_30_DAYS) {
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = onExpandTimeRange,
+                    shape = CircleShape,
+                    border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Text(text = "View Last Month")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewErrorState(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = onRetry,
+                shape = CircleShape,
+                border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                )
+            ) {
+                Text(text = "Try again")
+            }
+        }
+    }
+}
+
+private fun TimeRangeFilter.dropdownLabel(): String = when (this) {
+    TimeRangeFilter.TODAY -> "Today"
+    TimeRangeFilter.LAST_3_DAYS -> "Last 3 Days"
+    TimeRangeFilter.LAST_7_DAYS -> "Last Week"
+    TimeRangeFilter.LAST_30_DAYS -> "Last Month"
+}

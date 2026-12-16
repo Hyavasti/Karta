@@ -1,0 +1,164 @@
+package com.karta.budget.ui.add_expense
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.karta.budget.data.local.entity.ExpenseEntity
+import com.karta.budget.data.repository.CardRepository
+import com.karta.budget.data.repository.ExpenseRepository
+import com.karta.budget.domain.model.ExpenseCategory
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class AddExpenseViewModel(
+    private val expenseRepository: ExpenseRepository,
+    private val cardRepository: CardRepository
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(AddExpenseState())
+    val state: StateFlow<AddExpenseState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            cardRepository.observeAllCards().collect { cards ->
+                _state.update { it.copy(availableCards = cards) }
+            }
+        }
+    }
+
+    fun onAmountChange(input: String) {
+        val sanitized = input.filter { it.isDigit() || it == '.' }
+        if (sanitized.count { it == '.' } > 1) return
+        _state.update { it.copy(amountInput = sanitized, amountError = null) }
+    }
+
+    fun onTitleChange(input: String) {
+        _state.update { it.copy(titleInput = input, titleError = null) }
+    }
+
+    fun onDateSelected(dateStartMillis: Long) {
+        _state.update { it.copy(selectedDateMillis = dateStartMillis) }
+    }
+
+    fun proceedToStepTwo() {
+        val current = _state.value
+        val parsedAmount = current.amountInput.toDoubleOrNull()
+        val amountError = when {
+            current.amountInput.isBlank() -> "Enter an amount"
+            parsedAmount == null || parsedAmount <= 0.0 -> "Enter an amount greater than 0"
+            else -> null
+        }
+        val titleError = if (current.titleInput.isBlank()) "Enter what this expense was for" else null
+
+        if (amountError != null || titleError != null) {
+            _state.update { it.copy(amountError = amountError, titleError = titleError) }
+            return
+        }
+
+        _state.update { it.copy(step = AddExpenseStep.CLASSIFY_AND_CARD) }
+    }
+
+    fun backToStepOne() {
+        _state.update { it.copy(step = AddExpenseStep.DETAILS, saveError = null) }
+    }
+
+    fun onCategorySelected(category: ExpenseCategory) {
+        _state.update {
+            it.copy(
+                selectedCategory = category,
+                customCategoryInput = if (category == ExpenseCategory.OTHER) it.customCategoryInput else ""
+            )
+        }
+    }
+
+    fun onCustomCategoryChange(input: String) {
+        _state.update { it.copy(customCategoryInput = input) }
+    }
+
+    fun onCardSelected(cardId: Long?) {
+        _state.update { it.copy(selectedCardId = cardId, saveError = null) }
+    }
+
+    fun saveExpense(onSaved: () -> Unit) {
+        val current = _state.value
+        if (current.isSaving) return
+
+        val amount = current.amountInput.toDoubleOrNull()
+        if (amount == null || amount <= 0.0 || current.titleInput.isBlank()) {
+            _state.update { it.copy(step = AddExpenseStep.DETAILS) }
+            return
+        }
+
+        viewModelScope.launch {
+            _state.update { it.copy(isSaving = true, saveError = null) }
+            try {
+                val zone = ZoneId.systemDefault()
+                val chosenDate = Instant.ofEpochMilli(current.selectedDateMillis)
+                    .atZone(zone)
+                    .toLocalDate()
+                val expenseTimestamp = if (chosenDate == LocalDate.now(zone)) {
+                    System.currentTimeMillis()
+                } else {
+                    chosenDate.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()
+                }
+
+                val customLabel = if (current.selectedCategory == ExpenseCategory.OTHER) {
+                    current.customCategoryInput.trim().takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
+
+                expenseRepository.saveExpense(
+                    ExpenseEntity(
+                        title = current.titleInput.trim(),
+                        amount = amount,
+                        category = current.selectedCategory,
+                        timestamp = expenseTimestamp,
+                        cardId = current.selectedCardId,
+                        customCategoryLabel = customLabel
+                    )
+                )
+
+                _state.value = AddExpenseState(availableCards = current.availableCards)
+                onSaved()
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        isSaving = false,
+                        saveError = "Couldn't save this expense. Please try again."
+                    )
+                }
+            }
+        }
+    }
+
+    fun reset() {
+        val cards = _state.value.availableCards
+        _state.value = AddExpenseState(availableCards = cards)
+    }
+
+    companion object {
+        fun provideFactory(
+            expenseRepository: ExpenseRepository,
+            cardRepository: CardRepository
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                if (modelClass.isAssignableFrom(AddExpenseViewModel::class.java)) {
+                    return AddExpenseViewModel(
+                        expenseRepository = expenseRepository,
+                        cardRepository = cardRepository
+                    ) as T
+                }
+                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+            }
+        }
+    }
+}

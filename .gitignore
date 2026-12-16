@@ -1,0 +1,23 @@
+﻿# Android & Gradle
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+
+# Node / Vercel / Sync API
+sync-api/node_modules/
+sync-api/.vercel/
+.vercel/
+.env
+.env.*
+!.env.example

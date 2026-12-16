@@ -1,0 +1,29 @@
+package com.karta.budget.ui.add_expense
+
+import com.karta.budget.data.local.entity.CardEntity
+import com.karta.budget.domain.model.ExpenseCategory
+import java.time.LocalDate
+import java.time.ZoneId
+
+enum class AddExpenseStep {
+    DETAILS,
+    CLASSIFY_AND_CARD
+}
+
+data class AddExpenseState(
+    val step: AddExpenseStep = AddExpenseStep.DETAILS,
+    val amountInput: String = "",
+    val titleInput: String = "",
+    val selectedDateMillis: Long = LocalDate.now()
+        .atStartOfDay(ZoneId.systemDefault())
+        .toInstant()
+        .toEpochMilli(),
+    val amountError: String? = null,
+    val titleError: String? = null,
+    val selectedCategory: ExpenseCategory = ExpenseCategory.FOOD,
+    val customCategoryInput: String = "",
+    val selectedCardId: Long? = null,
+    val availableCards: List<CardEntity> = emptyList(),
+    val isSaving: Boolean = false,
+    val saveError: String? = null
+)

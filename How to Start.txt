@@ -1,0 +1,8 @@
+.\gradlew.bat --stop; taskkill /F /IM java.exe; .\gradlew.bat installDebug --no-daemon; if ($?) { adb shell am start -n com.karta.budget/.MainActivity }
+
+.\gradlew.bat installDebug; if ($?) { adb shell am start -n com.karta.budget/.MainActivity }
+
+
+Make into APK
+.\gradlew.bat assembleDebug
+explorer app\build\outputs\apk\debug

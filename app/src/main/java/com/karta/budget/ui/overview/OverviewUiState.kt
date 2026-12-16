@@ -1,0 +1,57 @@
+package com.karta.budget.ui.overview
+
+import com.karta.budget.data.local.entity.ExpenseEntity
+import com.karta.budget.domain.model.CategoryTotal
+import com.karta.budget.domain.model.ExpenseCategory
+import com.karta.budget.domain.model.TimeRangeFilter
+
+sealed interface OverviewCategoryFilter {
+    val label: String
+
+    data object All : OverviewCategoryFilter {
+        override val label: String = "All Categories"
+    }
+
+    data class Standard(val category: ExpenseCategory) : OverviewCategoryFilter {
+        override val label: String = category.displayName
+    }
+
+    data class CustomOther(val customLabel: String) : OverviewCategoryFilter {
+        override val label: String = "Other: $customLabel"
+    }
+}
+
+data class OverviewUiState(
+    val selectedRange: TimeRangeFilter = TimeRangeFilter.LAST_7_DAYS,
+    val selectedCategoryFilter: OverviewCategoryFilter = OverviewCategoryFilter.All,
+    val customOtherLabels: List<String> = emptyList(),
+    val content: OverviewContentState = OverviewContentState.Loading
+) {
+    val selectedCategory: ExpenseCategory?
+        get() = when (val filter = selectedCategoryFilter) {
+            OverviewCategoryFilter.All -> null
+            is OverviewCategoryFilter.Standard -> filter.category
+            is OverviewCategoryFilter.CustomOther -> ExpenseCategory.OTHER
+        }
+}
+
+sealed interface OverviewContentState {
+    data object Loading : OverviewContentState
+
+    data class Empty(
+        val totalAmount: Double,
+        val breakdown: List<CategoryTotal>,
+        val isFilteredByCategory: Boolean
+    ) : OverviewContentState
+
+    data class Populated(
+        val totalAmount: Double,
+        val breakdown: List<CategoryTotal>,
+        val expenses: List<ExpenseEntity>,
+        val cardTagsById: Map<Long, String>
+    ) : OverviewContentState
+
+    data class Error(
+        val message: String
+    ) : OverviewContentState
+}

@@ -1,0 +1,434 @@
+package com.karta.budget.data.local.dao;
+
+import android.database.Cursor;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.room.CoroutinesRoom;
+import androidx.room.EntityDeletionOrUpdateAdapter;
+import androidx.room.EntityInsertionAdapter;
+import androidx.room.EntityUpsertionAdapter;
+import androidx.room.RoomDatabase;
+import androidx.room.RoomSQLiteQuery;
+import androidx.room.SharedSQLiteStatement;
+import androidx.room.util.CursorUtil;
+import androidx.room.util.DBUtil;
+import androidx.sqlite.db.SupportSQLiteStatement;
+import com.karta.budget.data.local.entity.CardEntity;
+import com.karta.budget.domain.model.CardSummary;
+import java.lang.Class;
+import java.lang.Exception;
+import java.lang.Long;
+import java.lang.Object;
+import java.lang.Override;
+import java.lang.String;
+import java.lang.SuppressWarnings;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Callable;
+import javax.annotation.processing.Generated;
+import kotlin.Unit;
+import kotlin.coroutines.Continuation;
+import kotlinx.coroutines.flow.Flow;
+
+@Generated("androidx.room.RoomProcessor")
+@SuppressWarnings({"unchecked", "deprecation"})
+public final class CardDao_Impl implements CardDao {
+  private final RoomDatabase __db;
+
+  private final EntityDeletionOrUpdateAdapter<CardEntity> __deletionAdapterOfCardEntity;
+
+  private final SharedSQLiteStatement __preparedStmtOfDeleteById;
+
+  private final SharedSQLiteStatement __preparedStmtOfDeleteAll;
+
+  private final EntityUpsertionAdapter<CardEntity> __upsertionAdapterOfCardEntity;
+
+  public CardDao_Impl(@NonNull final RoomDatabase __db) {
+    this.__db = __db;
+    this.__deletionAdapterOfCardEntity = new EntityDeletionOrUpdateAdapter<CardEntity>(__db) {
+      @Override
+      @NonNull
+      protected String createQuery() {
+        return "DELETE FROM `cards` WHERE `id` = ?";
+      }
+
+      @Override
+      protected void bind(@NonNull final SupportSQLiteStatement statement,
+          @NonNull final CardEntity entity) {
+        statement.bindLong(1, entity.getId());
+      }
+    };
+    this.__preparedStmtOfDeleteById = new SharedSQLiteStatement(__db) {
+      @Override
+      @NonNull
+      public String createQuery() {
+        final String _query = "DELETE FROM cards WHERE id = ?";
+        return _query;
+      }
+    };
+    this.__preparedStmtOfDeleteAll = new SharedSQLiteStatement(__db) {
+      @Override
+      @NonNull
+      public String createQuery() {
+        final String _query = "DELETE FROM cards";
+        return _query;
+      }
+    };
+    this.__upsertionAdapterOfCardEntity = new EntityUpsertionAdapter<CardEntity>(new EntityInsertionAdapter<CardEntity>(__db) {
+      @Override
+      @NonNull
+      protected String createQuery() {
+        return "INSERT INTO `cards` (`id`,`cardName`,`lastFourDigits`,`spendingLimit`,`accentHex`,`expirationDate`) VALUES (nullif(?, 0),?,?,?,?,?)";
+      }
+
+      @Override
+      protected void bind(@NonNull final SupportSQLiteStatement statement,
+          @NonNull final CardEntity entity) {
+        statement.bindLong(1, entity.getId());
+        statement.bindString(2, entity.getCardName());
+        statement.bindString(3, entity.getLastFourDigits());
+        statement.bindDouble(4, entity.getSpendingLimit());
+        statement.bindString(5, entity.getAccentHex());
+        statement.bindString(6, entity.getExpirationDate());
+      }
+    }, new EntityDeletionOrUpdateAdapter<CardEntity>(__db) {
+      @Override
+      @NonNull
+      protected String createQuery() {
+        return "UPDATE `cards` SET `id` = ?,`cardName` = ?,`lastFourDigits` = ?,`spendingLimit` = ?,`accentHex` = ?,`expirationDate` = ? WHERE `id` = ?";
+      }
+
+      @Override
+      protected void bind(@NonNull final SupportSQLiteStatement statement,
+          @NonNull final CardEntity entity) {
+        statement.bindLong(1, entity.getId());
+        statement.bindString(2, entity.getCardName());
+        statement.bindString(3, entity.getLastFourDigits());
+        statement.bindDouble(4, entity.getSpendingLimit());
+        statement.bindString(5, entity.getAccentHex());
+        statement.bindString(6, entity.getExpirationDate());
+        statement.bindLong(7, entity.getId());
+      }
+    });
+  }
+
+  @Override
+  public Object delete(final CardEntity card, final Continuation<? super Unit> $completion) {
+    return CoroutinesRoom.execute(__db, true, new Callable<Unit>() {
+      @Override
+      @NonNull
+      public Unit call() throws Exception {
+        __db.beginTransaction();
+        try {
+          __deletionAdapterOfCardEntity.handle(card);
+          __db.setTransactionSuccessful();
+          return Unit.INSTANCE;
+        } finally {
+          __db.endTransaction();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Object deleteById(final long cardId, final Continuation<? super Unit> $completion) {
+    return CoroutinesRoom.execute(__db, true, new Callable<Unit>() {
+      @Override
+      @NonNull
+      public Unit call() throws Exception {
+        final SupportSQLiteStatement _stmt = __preparedStmtOfDeleteById.acquire();
+        int _argIndex = 1;
+        _stmt.bindLong(_argIndex, cardId);
+        try {
+          __db.beginTransaction();
+          try {
+            _stmt.executeUpdateDelete();
+            __db.setTransactionSuccessful();
+            return Unit.INSTANCE;
+          } finally {
+            __db.endTransaction();
+          }
+        } finally {
+          __preparedStmtOfDeleteById.release(_stmt);
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Object deleteAll(final Continuation<? super Unit> $completion) {
+    return CoroutinesRoom.execute(__db, true, new Callable<Unit>() {
+      @Override
+      @NonNull
+      public Unit call() throws Exception {
+        final SupportSQLiteStatement _stmt = __preparedStmtOfDeleteAll.acquire();
+        try {
+          __db.beginTransaction();
+          try {
+            _stmt.executeUpdateDelete();
+            __db.setTransactionSuccessful();
+            return Unit.INSTANCE;
+          } finally {
+            __db.endTransaction();
+          }
+        } finally {
+          __preparedStmtOfDeleteAll.release(_stmt);
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Object upsert(final CardEntity card, final Continuation<? super Long> $completion) {
+    return CoroutinesRoom.execute(__db, true, new Callable<Long>() {
+      @Override
+      @NonNull
+      public Long call() throws Exception {
+        __db.beginTransaction();
+        try {
+          final Long _result = __upsertionAdapterOfCardEntity.upsertAndReturnId(card);
+          __db.setTransactionSuccessful();
+          return _result;
+        } finally {
+          __db.endTransaction();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Flow<List<CardEntity>> observeAllCards() {
+    final String _sql = "SELECT * FROM cards ORDER BY cardName ASC";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
+    return CoroutinesRoom.createFlow(__db, false, new String[] {"cards"}, new Callable<List<CardEntity>>() {
+      @Override
+      @NonNull
+      public List<CardEntity> call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfCardName = CursorUtil.getColumnIndexOrThrow(_cursor, "cardName");
+          final int _cursorIndexOfLastFourDigits = CursorUtil.getColumnIndexOrThrow(_cursor, "lastFourDigits");
+          final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
+          final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
+          final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final List<CardEntity> _result = new ArrayList<CardEntity>(_cursor.getCount());
+          while (_cursor.moveToNext()) {
+            final CardEntity _item;
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpCardName;
+            _tmpCardName = _cursor.getString(_cursorIndexOfCardName);
+            final String _tmpLastFourDigits;
+            _tmpLastFourDigits = _cursor.getString(_cursorIndexOfLastFourDigits);
+            final double _tmpSpendingLimit;
+            _tmpSpendingLimit = _cursor.getDouble(_cursorIndexOfSpendingLimit);
+            final String _tmpAccentHex;
+            _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
+            final String _tmpExpirationDate;
+            _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate);
+            _result.add(_item);
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+        }
+      }
+
+      @Override
+      protected void finalize() {
+        _statement.release();
+      }
+    });
+  }
+
+  @Override
+  public Flow<CardEntity> observeCardById(final long cardId) {
+    final String _sql = "SELECT * FROM cards WHERE id = ?";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
+    int _argIndex = 1;
+    _statement.bindLong(_argIndex, cardId);
+    return CoroutinesRoom.createFlow(__db, false, new String[] {"cards"}, new Callable<CardEntity>() {
+      @Override
+      @Nullable
+      public CardEntity call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfCardName = CursorUtil.getColumnIndexOrThrow(_cursor, "cardName");
+          final int _cursorIndexOfLastFourDigits = CursorUtil.getColumnIndexOrThrow(_cursor, "lastFourDigits");
+          final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
+          final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
+          final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final CardEntity _result;
+          if (_cursor.moveToFirst()) {
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpCardName;
+            _tmpCardName = _cursor.getString(_cursorIndexOfCardName);
+            final String _tmpLastFourDigits;
+            _tmpLastFourDigits = _cursor.getString(_cursorIndexOfLastFourDigits);
+            final double _tmpSpendingLimit;
+            _tmpSpendingLimit = _cursor.getDouble(_cursorIndexOfSpendingLimit);
+            final String _tmpAccentHex;
+            _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
+            final String _tmpExpirationDate;
+            _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate);
+          } else {
+            _result = null;
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+        }
+      }
+
+      @Override
+      protected void finalize() {
+        _statement.release();
+      }
+    });
+  }
+
+  @Override
+  public Flow<CardSummary> observeCardSummary(final long cardId) {
+    final String _sql = "\n"
+            + "        SELECT c.*,\n"
+            + "            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0) AS totalSpent,\n"
+            + "            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0)) AS remainingLimit,\n"
+            + "            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id) AS subscriptionCount\n"
+            + "        FROM cards c\n"
+            + "        WHERE c.id = ?\n"
+            + "        ";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
+    int _argIndex = 1;
+    _statement.bindLong(_argIndex, cardId);
+    return CoroutinesRoom.createFlow(__db, false, new String[] {"expenses", "subscriptions",
+        "cards"}, new Callable<CardSummary>() {
+      @Override
+      @Nullable
+      public CardSummary call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfCardName = CursorUtil.getColumnIndexOrThrow(_cursor, "cardName");
+          final int _cursorIndexOfLastFourDigits = CursorUtil.getColumnIndexOrThrow(_cursor, "lastFourDigits");
+          final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
+          final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
+          final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfTotalSpent = CursorUtil.getColumnIndexOrThrow(_cursor, "totalSpent");
+          final int _cursorIndexOfRemainingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "remainingLimit");
+          final int _cursorIndexOfSubscriptionCount = CursorUtil.getColumnIndexOrThrow(_cursor, "subscriptionCount");
+          final CardSummary _result;
+          if (_cursor.moveToFirst()) {
+            final double _tmpTotalSpent;
+            _tmpTotalSpent = _cursor.getDouble(_cursorIndexOfTotalSpent);
+            final double _tmpRemainingLimit;
+            _tmpRemainingLimit = _cursor.getDouble(_cursorIndexOfRemainingLimit);
+            final int _tmpSubscriptionCount;
+            _tmpSubscriptionCount = _cursor.getInt(_cursorIndexOfSubscriptionCount);
+            final CardEntity _tmpCard;
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpCardName;
+            _tmpCardName = _cursor.getString(_cursorIndexOfCardName);
+            final String _tmpLastFourDigits;
+            _tmpLastFourDigits = _cursor.getString(_cursorIndexOfLastFourDigits);
+            final double _tmpSpendingLimit;
+            _tmpSpendingLimit = _cursor.getDouble(_cursorIndexOfSpendingLimit);
+            final String _tmpAccentHex;
+            _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
+            final String _tmpExpirationDate;
+            _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate);
+            _result = new CardSummary(_tmpCard,_tmpTotalSpent,_tmpRemainingLimit,_tmpSubscriptionCount);
+          } else {
+            _result = null;
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+        }
+      }
+
+      @Override
+      protected void finalize() {
+        _statement.release();
+      }
+    });
+  }
+
+  @Override
+  public Flow<List<CardSummary>> observeAllCardSummaries() {
+    final String _sql = "\n"
+            + "        SELECT c.*,\n"
+            + "            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0) AS totalSpent,\n"
+            + "            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0)) AS remainingLimit,\n"
+            + "            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id) AS subscriptionCount\n"
+            + "        FROM cards c\n"
+            + "        ORDER BY c.cardName ASC\n"
+            + "        ";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
+    return CoroutinesRoom.createFlow(__db, false, new String[] {"expenses", "subscriptions",
+        "cards"}, new Callable<List<CardSummary>>() {
+      @Override
+      @NonNull
+      public List<CardSummary> call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfCardName = CursorUtil.getColumnIndexOrThrow(_cursor, "cardName");
+          final int _cursorIndexOfLastFourDigits = CursorUtil.getColumnIndexOrThrow(_cursor, "lastFourDigits");
+          final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
+          final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
+          final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfTotalSpent = CursorUtil.getColumnIndexOrThrow(_cursor, "totalSpent");
+          final int _cursorIndexOfRemainingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "remainingLimit");
+          final int _cursorIndexOfSubscriptionCount = CursorUtil.getColumnIndexOrThrow(_cursor, "subscriptionCount");
+          final List<CardSummary> _result = new ArrayList<CardSummary>(_cursor.getCount());
+          while (_cursor.moveToNext()) {
+            final CardSummary _item;
+            final double _tmpTotalSpent;
+            _tmpTotalSpent = _cursor.getDouble(_cursorIndexOfTotalSpent);
+            final double _tmpRemainingLimit;
+            _tmpRemainingLimit = _cursor.getDouble(_cursorIndexOfRemainingLimit);
+            final int _tmpSubscriptionCount;
+            _tmpSubscriptionCount = _cursor.getInt(_cursorIndexOfSubscriptionCount);
+            final CardEntity _tmpCard;
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpCardName;
+            _tmpCardName = _cursor.getString(_cursorIndexOfCardName);
+            final String _tmpLastFourDigits;
+            _tmpLastFourDigits = _cursor.getString(_cursorIndexOfLastFourDigits);
+            final double _tmpSpendingLimit;
+            _tmpSpendingLimit = _cursor.getDouble(_cursorIndexOfSpendingLimit);
+            final String _tmpAccentHex;
+            _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
+            final String _tmpExpirationDate;
+            _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate);
+            _item = new CardSummary(_tmpCard,_tmpTotalSpent,_tmpRemainingLimit,_tmpSubscriptionCount);
+            _result.add(_item);
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+        }
+      }
+
+      @Override
+      protected void finalize() {
+        _statement.release();
+      }
+    });
+  }
+
+  @NonNull
+  public static List<Class<?>> getRequiredConverters() {
+    return Collections.emptyList();
+  }
+}
