@@ -72,9 +72,9 @@ fun SettingsScreen(
     onUsernameChange: (String) -> Unit,
     onSaveProfile: () -> Unit,
     onSyncPinChange: (String) -> Unit,
-    onSyncServerUrlChange: (String) -> Unit,
     onBackupNow: () -> Unit,
     onRestoreFromCloud: () -> Unit,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
@@ -102,12 +102,12 @@ fun SettingsScreen(
                         onStartEditProfile = onStartEditProfile,
                         onCancelEditProfile = onCancelEditProfile,
                         onUsernameChange = onUsernameChange,
-                        onSaveProfile = onSaveProfile
+                        onSaveProfile = onSaveProfile,
+                        onSignOut = onSignOut
                     )
                     CloudSyncSectionCard(
                         state = state,
                         onSyncPinChange = onSyncPinChange,
-                        onSyncServerUrlChange = onSyncServerUrlChange,
                         onBackupNow = onBackupNow,
                         onRestoreFromCloud = onRestoreFromCloud
                     )
@@ -145,14 +145,14 @@ fun SettingsScreen(
                         onStartEditProfile = onStartEditProfile,
                         onCancelEditProfile = onCancelEditProfile,
                         onUsernameChange = onUsernameChange,
-                        onSaveProfile = onSaveProfile
+                        onSaveProfile = onSaveProfile,
+                        onSignOut = onSignOut
                     )
                 }
                 item(key = "settings_cloud_sync") {
                     CloudSyncSectionCard(
                         state = state,
                         onSyncPinChange = onSyncPinChange,
-                        onSyncServerUrlChange = onSyncServerUrlChange,
                         onBackupNow = onBackupNow,
                         onRestoreFromCloud = onRestoreFromCloud
                     )
@@ -198,7 +198,8 @@ private fun ProfileSectionCard(
     onStartEditProfile: () -> Unit,
     onCancelEditProfile: () -> Unit,
     onUsernameChange: (String) -> Unit,
-    onSaveProfile: () -> Unit
+    onSaveProfile: () -> Unit,
+    onSignOut: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -293,6 +294,22 @@ private fun ProfileSectionCard(
                     }
                 }
             }
+
+            if (!state.isEditingProfile) {
+                OutlinedButton(
+                    onClick = onSignOut,
+                    shape = CircleShape,
+                    border = BorderStroke(KartaHairlineBorderWidth, KartaError.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 42.dp)
+                ) {
+                    Text(
+                        text = "Sign Out",
+                        color = KartaError
+                    )
+                }
+            }
         }
     }
 }
@@ -301,7 +318,6 @@ private fun ProfileSectionCard(
 private fun CloudSyncSectionCard(
     state: SettingsState,
     onSyncPinChange: (String) -> Unit,
-    onSyncServerUrlChange: (String) -> Unit,
     onBackupNow: () -> Unit,
     onRestoreFromCloud: () -> Unit
 ) {
@@ -345,23 +361,6 @@ private fun CloudSyncSectionCard(
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = state.syncServerUrl,
-                onValueChange = onSyncServerUrlChange,
-                label = { Text("Sync Server URL") },
-                placeholder = { Text(DEFAULT_SYNC_SERVER_URL) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,

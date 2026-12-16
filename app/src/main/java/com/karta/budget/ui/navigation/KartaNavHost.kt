@@ -50,6 +50,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
 import com.karta.budget.data.repository.CloudSyncRepository
@@ -96,6 +97,7 @@ fun KartaNavHost(
     subscriptionRepository: SubscriptionRepository,
     preferencesRepository: UserPreferencesRepository,
     cloudSyncRepository: CloudSyncRepository,
+    authRepository: AuthRepository,
     username: String,
     modifier: Modifier = Modifier
 ) {
@@ -351,7 +353,8 @@ fun KartaNavHost(
                         val settingsViewModel: SettingsViewModel = viewModel(
                             factory = SettingsViewModel.provideFactory(
                                 preferencesRepository = preferencesRepository,
-                                cloudSyncRepository = cloudSyncRepository
+                                cloudSyncRepository = cloudSyncRepository,
+                                authRepository = authRepository
                             )
                         )
                         val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
@@ -366,9 +369,9 @@ fun KartaNavHost(
                             onUsernameChange = settingsViewModel::onUsernameDraftChange,
                             onSaveProfile = settingsViewModel::saveProfile,
                             onSyncPinChange = settingsViewModel::onSyncPinChange,
-                            onSyncServerUrlChange = settingsViewModel::onSyncServerUrlChange,
                             onBackupNow = settingsViewModel::backupNow,
-                            onRestoreFromCloud = settingsViewModel::restoreFromCloud
+                            onRestoreFromCloud = settingsViewModel::restoreFromCloud,
+                            onSignOut = settingsViewModel::signOut
                         )
                     }
                 }

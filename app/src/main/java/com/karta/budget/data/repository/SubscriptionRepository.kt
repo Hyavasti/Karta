@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.Flow
  * Repository for managing recurring subscriptions and reminder lookups.
  */
 class SubscriptionRepository(
-    private val subscriptionDao: SubscriptionDao
+    private val subscriptionDao: SubscriptionDao,
+    private val onLocalMutation: () -> Unit = {}
 ) {
     fun observeAllSubscriptions(): Flow<List<SubscriptionEntity>> =
         subscriptionDao.observeAllSubscriptions()
@@ -25,8 +26,10 @@ class SubscriptionRepository(
         subscriptionDao.getSubscriptionsDueForReminder(nowMillis)
 
     suspend fun saveSubscription(subscription: SubscriptionEntity): Long =
-        subscriptionDao.upsert(subscription)
+        subscriptionDao.upsert(subscription).also { onLocalMutation() }
 
-    suspend fun deleteSubscription(subscriptionId: Long) =
+    suspend fun deleteSubscription(subscriptionId: Long) {
         subscriptionDao.deleteById(subscriptionId)
+        onLocalMutation()
+    }
 }

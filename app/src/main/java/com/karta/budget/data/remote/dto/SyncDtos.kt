@@ -2,7 +2,8 @@ package com.karta.budget.data.remote.dto
 
 data class AuthRequest(
     val username: String,
-    val syncPin: String
+    val syncPin: String,
+    val mode: String
 )
 
 data class AuthResponse(

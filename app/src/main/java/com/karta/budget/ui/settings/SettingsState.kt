@@ -9,7 +9,6 @@ data class SettingsState(
     val isEditingProfile: Boolean = false,
     val profileSavedMessage: String? = null,
     val syncPin: String = "",
-    val syncServerUrl: String = DEFAULT_SYNC_SERVER_URL,
     val lastSyncedTimestamp: Long? = null,
     val isSyncing: Boolean = false,
     val syncStatusMessage: String? = null,

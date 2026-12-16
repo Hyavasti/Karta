@@ -25,10 +25,9 @@ interface KartaSyncApi {
     suspend fun pull(@Body request: SyncPullRequest): SyncPullResponse
 
     companion object {
-        fun create(baseUrl: String): KartaSyncApi {
-            val normalizedUrl = baseUrl.trim().let { url ->
-                if (url.endsWith("/")) url else "$url/"
-            }
+        const val BASE_URL = "https://karta-seven-sigma.vercel.app/"
+
+        fun create(): KartaSyncApi {
             val client = OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(25, TimeUnit.SECONDS)
@@ -36,7 +35,7 @@ interface KartaSyncApi {
                 .build()
 
             return Retrofit.Builder()
-                .baseUrl(normalizedUrl)
+                .baseUrl(BASE_URL)
                 .client(client)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()

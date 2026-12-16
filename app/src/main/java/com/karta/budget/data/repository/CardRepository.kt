@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.combine
 class CardRepository(
     private val cardDao: CardDao,
     private val expenseDao: ExpenseDao,
-    private val subscriptionDao: SubscriptionDao
+    private val subscriptionDao: SubscriptionDao,
+    private val onLocalMutation: () -> Unit = {}
 ) {
     fun observeAllCards(): Flow<List<CardEntity>> = cardDao.observeAllCards()
 
@@ -42,7 +43,11 @@ class CardRepository(
             }
         }
 
-    suspend fun saveCard(card: CardEntity): Long = cardDao.upsert(card)
+    suspend fun saveCard(card: CardEntity): Long =
+        cardDao.upsert(card).also { onLocalMutation() }
 
-    suspend fun deleteCard(cardId: Long) = cardDao.deleteById(cardId)
+    suspend fun deleteCard(cardId: Long) {
+        cardDao.deleteById(cardId)
+        onLocalMutation()
+    }
 }

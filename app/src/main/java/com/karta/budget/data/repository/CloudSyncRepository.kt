@@ -17,7 +17,13 @@ import com.karta.budget.data.remote.dto.SyncPushRequest
 import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.ui.settings.UserPreferencesRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 data class CloudSyncResult(
     val syncedAt: Long,
@@ -30,15 +36,28 @@ data class CloudSyncResult(
  */
 class CloudSyncRepository(
     private val database: AppDatabase,
-    private val preferencesRepository: UserPreferencesRepository
+    private val preferencesRepository: UserPreferencesRepository,
+    private val api: KartaSyncApi = KartaSyncApi.create()
 ) {
+    private val autoSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var autoPushJob: Job? = null
+
+    fun triggerAutoPush() {
+        autoPushJob?.cancel()
+        autoPushJob = autoSyncScope.launch {
+            delay(600L)
+            val prefs = preferencesRepository.preferencesFlow.first()
+            if (prefs.isSignedIn && prefs.syncPin.matches(Regex("^\\d{4,6}$"))) {
+                backupNow()
+            }
+        }
+    }
+
     suspend fun backupNow(): Result<CloudSyncResult> = runCatching {
         val prefs = preferencesRepository.preferencesFlow.first()
-        validateCredentials(prefs.username, prefs.syncPin, prefs.syncServerUrl)
+        validateCredentials(prefs.username, prefs.syncPin)
 
-        val api = KartaSyncApi.create(prefs.syncServerUrl)
         val accountId = resolveAccountId(
-            api = api,
             existingAccountId = prefs.neonSyncId,
             username = prefs.username.trim(),
             syncPin = prefs.syncPin.trim()
@@ -78,11 +97,9 @@ class CloudSyncRepository(
 
     suspend fun restoreFromCloud(): Result<CloudSyncResult> = runCatching {
         val prefs = preferencesRepository.preferencesFlow.first()
-        validateCredentials(prefs.username, prefs.syncPin, prefs.syncServerUrl)
+        validateCredentials(prefs.username, prefs.syncPin)
 
-        val api = KartaSyncApi.create(prefs.syncServerUrl)
         val accountId = resolveAccountId(
-            api = api,
             existingAccountId = prefs.neonSyncId,
             username = prefs.username.trim(),
             syncPin = prefs.syncPin.trim()
@@ -132,26 +149,27 @@ class CloudSyncRepository(
     }
 
     private suspend fun resolveAccountId(
-        api: KartaSyncApi,
         existingAccountId: String,
         username: String,
         syncPin: String
     ): String {
         if (existingAccountId.isNotBlank()) return existingAccountId
-        val auth = api.registerOrLogin(AuthRequest(username = username, syncPin = syncPin))
+        val auth = api.registerOrLogin(
+            AuthRequest(
+                username = username.trim().lowercase(),
+                syncPin = syncPin,
+                mode = "login"
+            )
+        )
         return auth.accountId
     }
 
-    private fun validateCredentials(username: String, syncPin: String, serverUrl: String) {
+    private fun validateCredentials(username: String, syncPin: String) {
         require(username.trim().length >= 2) {
-            "Set a Username in Local Account first."
+            "Set a Username in Account first."
         }
         require(syncPin.trim().matches(Regex("^\\d{4,6}$"))) {
             "Enter a 4–6 digit Sync PIN."
-        }
-        val trimmedUrl = serverUrl.trim()
-        require(trimmedUrl.startsWith("https://") || trimmedUrl.startsWith("http://")) {
-            "Enter a valid Sync Server URL starting with https:// or http://."
         }
     }
 

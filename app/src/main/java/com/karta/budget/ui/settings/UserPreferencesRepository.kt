@@ -14,8 +14,6 @@ private val Context.kartaPreferencesStore: DataStore<Preferences> by preferences
     name = "karta_preferences"
 )
 
-const val DEFAULT_SYNC_SERVER_URL = "https://karta-sync.vercel.app"
-
 data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentColor: AppAccentColor = AppAccentColor.MONOCHROME,
@@ -23,9 +21,11 @@ data class UserPreferences(
     val username: String = "",
     val neonSyncId: String = "",
     val syncPin: String = "",
-    val syncServerUrl: String = DEFAULT_SYNC_SERVER_URL,
     val lastSyncedTimestamp: Long? = null
-)
+) {
+    val isSignedIn: Boolean
+        get() = neonSyncId.isNotBlank() && username.isNotBlank()
+}
 
 class UserPreferencesRepository(
     private val context: Context
@@ -50,7 +50,6 @@ class UserPreferencesRepository(
             username = prefs[KEY_USERNAME].orEmpty(),
             neonSyncId = prefs[KEY_NEON_SYNC_ID].orEmpty(),
             syncPin = prefs[KEY_SYNC_PIN].orEmpty(),
-            syncServerUrl = prefs[KEY_SYNC_SERVER_URL]?.takeIf { it.isNotBlank() } ?: DEFAULT_SYNC_SERVER_URL,
             lastSyncedTimestamp = prefs[KEY_LAST_SYNCED_TIMESTAMP]
         )
     }
@@ -86,10 +85,26 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun updateCloudSyncConfig(syncPin: String, syncServerUrl: String) {
+    suspend fun updateCloudSyncPin(syncPin: String) {
         context.kartaPreferencesStore.edit { prefs ->
             prefs[KEY_SYNC_PIN] = syncPin.trim()
-            prefs[KEY_SYNC_SERVER_URL] = syncServerUrl.trim().ifBlank { DEFAULT_SYNC_SERVER_URL }
+        }
+    }
+
+    suspend fun saveAuthSession(accountId: String, username: String, syncPin: String) {
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs[KEY_NEON_SYNC_ID] = accountId
+            prefs[KEY_USERNAME] = username.trim()
+            prefs[KEY_SYNC_PIN] = syncPin.trim()
+        }
+    }
+
+    suspend fun clearAuthSession() {
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs.remove(KEY_NEON_SYNC_ID)
+            prefs.remove(KEY_USERNAME)
+            prefs.remove(KEY_SYNC_PIN)
+            prefs.remove(KEY_LAST_SYNCED_TIMESTAMP)
         }
     }
 
@@ -107,7 +122,6 @@ class UserPreferencesRepository(
         val KEY_USERNAME = stringPreferencesKey("username")
         val KEY_NEON_SYNC_ID = stringPreferencesKey("neon_sync_id")
         val KEY_SYNC_PIN = stringPreferencesKey("sync_pin")
-        val KEY_SYNC_SERVER_URL = stringPreferencesKey("sync_server_url")
         val KEY_LAST_SYNCED_TIMESTAMP = longPreferencesKey("last_synced_timestamp")
     }
 }

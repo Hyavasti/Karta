@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.combine
  */
 class CashRepository(
     private val cashDao: CashDao,
-    private val expenseDao: ExpenseDao
+    private val expenseDao: ExpenseDao,
+    private val onLocalMutation: () -> Unit = {}
 ) {
     fun observeTotalCashAdded(): Flow<Double> = cashDao.observeTotalCashAdded()
 
@@ -43,8 +44,11 @@ class CashRepository(
                 source = cleanedSource,
                 timestamp = timestamp
             )
-        )
+        ).also { onLocalMutation() }
     }
 
-    suspend fun deleteCashEntry(entryId: Long) = cashDao.deleteById(entryId)
+    suspend fun deleteCashEntry(entryId: Long) {
+        cashDao.deleteById(entryId)
+        onLocalMutation()
+    }
 }

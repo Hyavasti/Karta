@@ -3,6 +3,7 @@ package com.karta.budget.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CloudSyncRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,21 +14,20 @@ import kotlinx.coroutines.launch
 
 class SettingsViewModel(
     private val preferencesRepository: UserPreferencesRepository,
-    private val cloudSyncRepository: CloudSyncRepository
+    private val cloudSyncRepository: CloudSyncRepository,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val isEditingProfile = MutableStateFlow(false)
     private val usernameDraft = MutableStateFlow<String?>(null)
     private val savedMessage = MutableStateFlow<String?>(null)
     private val syncPinDraft = MutableStateFlow<String?>(null)
-    private val syncServerUrlDraft = MutableStateFlow<String?>(null)
     private val isSyncing = MutableStateFlow(false)
     private val syncStatusMessage = MutableStateFlow<String?>(null)
     private val syncErrorMessage = MutableStateFlow<String?>(null)
 
     private data class SyncUiInputs(
         val pinDraft: String?,
-        val urlDraft: String?,
         val syncing: Boolean,
         val statusMsg: String?,
         val errorMsg: String?
@@ -35,12 +35,11 @@ class SettingsViewModel(
 
     private val syncInputsFlow = combine(
         syncPinDraft,
-        syncServerUrlDraft,
         isSyncing,
         syncStatusMessage,
         syncErrorMessage
-    ) { pin, url, syncing, status, error ->
-        SyncUiInputs(pin, url, syncing, status, error)
+    ) { pin, syncing, status, error ->
+        SyncUiInputs(pin, syncing, status, error)
     }
 
     val uiState: StateFlow<SettingsState> =
@@ -60,7 +59,6 @@ class SettingsViewModel(
                 isEditingProfile = editing,
                 profileSavedMessage = message,
                 syncPin = syncInputs.pinDraft ?: prefs.syncPin,
-                syncServerUrl = syncInputs.urlDraft ?: prefs.syncServerUrl,
                 lastSyncedTimestamp = prefs.lastSyncedTimestamp,
                 isSyncing = syncInputs.syncing,
                 syncStatusMessage = syncInputs.statusMsg,
@@ -121,22 +119,7 @@ class SettingsViewModel(
         syncErrorMessage.value = null
         syncStatusMessage.value = null
         viewModelScope.launch {
-            preferencesRepository.updateCloudSyncConfig(
-                syncPin = digitsOnly,
-                syncServerUrl = syncServerUrlDraft.value ?: uiState.value.syncServerUrl
-            )
-        }
-    }
-
-    fun onSyncServerUrlChange(value: String) {
-        syncServerUrlDraft.value = value
-        syncErrorMessage.value = null
-        syncStatusMessage.value = null
-        viewModelScope.launch {
-            preferencesRepository.updateCloudSyncConfig(
-                syncPin = syncPinDraft.value ?: uiState.value.syncPin,
-                syncServerUrl = value
-            )
+            preferencesRepository.updateCloudSyncPin(digitsOnly)
         }
     }
 
@@ -146,10 +129,7 @@ class SettingsViewModel(
             isSyncing.value = true
             syncErrorMessage.value = null
             syncStatusMessage.value = null
-            preferencesRepository.updateCloudSyncConfig(
-                syncPin = uiState.value.syncPin,
-                syncServerUrl = uiState.value.syncServerUrl
-            )
+            preferencesRepository.updateCloudSyncPin(uiState.value.syncPin)
             cloudSyncRepository.backupNow().fold(
                 onSuccess = { result ->
                     syncStatusMessage.value = result.message
@@ -168,10 +148,7 @@ class SettingsViewModel(
             isSyncing.value = true
             syncErrorMessage.value = null
             syncStatusMessage.value = null
-            preferencesRepository.updateCloudSyncConfig(
-                syncPin = uiState.value.syncPin,
-                syncServerUrl = uiState.value.syncServerUrl
-            )
+            preferencesRepository.updateCloudSyncPin(uiState.value.syncPin)
             cloudSyncRepository.restoreFromCloud().fold(
                 onSuccess = { result ->
                     syncStatusMessage.value = result.message
@@ -184,15 +161,22 @@ class SettingsViewModel(
         }
     }
 
+    fun signOut() {
+        viewModelScope.launch {
+            authRepository.signOut()
+        }
+    }
+
     companion object {
         fun provideFactory(
             preferencesRepository: UserPreferencesRepository,
-            cloudSyncRepository: CloudSyncRepository
+            cloudSyncRepository: CloudSyncRepository,
+            authRepository: AuthRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
-                    return SettingsViewModel(preferencesRepository, cloudSyncRepository) as T
+                    return SettingsViewModel(preferencesRepository, cloudSyncRepository, authRepository) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }

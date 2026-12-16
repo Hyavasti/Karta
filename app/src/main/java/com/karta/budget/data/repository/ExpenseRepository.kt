@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.Flow
  * Repository for recording expenses and observing time-range / category-filtered analytics.
  */
 class ExpenseRepository(
-    private val expenseDao: ExpenseDao
+    private val expenseDao: ExpenseDao,
+    private val onLocalMutation: () -> Unit = {}
 ) {
     fun observeTotalForRange(
         range: TimeRangeFilter,
@@ -43,7 +44,11 @@ class ExpenseRepository(
     fun observeExpensesForCard(cardId: Long): Flow<List<ExpenseEntity>> =
         expenseDao.observeExpensesForCard(cardId)
 
-    suspend fun saveExpense(expense: ExpenseEntity): Long = expenseDao.upsert(expense)
+    suspend fun saveExpense(expense: ExpenseEntity): Long =
+        expenseDao.upsert(expense).also { onLocalMutation() }
 
-    suspend fun deleteExpense(expenseId: Long) = expenseDao.deleteById(expenseId)
+    suspend fun deleteExpense(expenseId: Long) {
+        expenseDao.deleteById(expenseId)
+        onLocalMutation()
+    }
 }
