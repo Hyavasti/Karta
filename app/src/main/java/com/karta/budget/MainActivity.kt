@@ -41,8 +41,8 @@ class MainActivity : ComponentActivity() {
 
         val database = AppDatabase.getInstance(applicationContext)
         val preferencesRepository = UserPreferencesRepository(applicationContext)
-        val cloudSyncRepository = CloudSyncRepository(database, preferencesRepository)
-        val authRepository = AuthRepository(database, preferencesRepository, cloudSyncRepository)
+        val cloudSyncRepository = CloudSyncRepository(applicationContext, database, preferencesRepository)
+        val authRepository = AuthRepository(applicationContext, database, preferencesRepository, cloudSyncRepository)
 
         val expenseRepository = ExpenseRepository(
             expenseDao = database.expenseDao(),
@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                             preferencesRepository = preferencesRepository,
                             cloudSyncRepository = cloudSyncRepository,
                             authRepository = authRepository,
-                            username = prefs.username
+                            username = prefs.effectiveDisplayName
                         )
                     }
                 }

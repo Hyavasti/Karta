@@ -1,5 +1,6 @@
 package com.karta.budget.data.repository
 
+import android.content.Context
 import androidx.room.withTransaction
 import com.google.gson.JsonParser
 import com.karta.budget.data.local.AppDatabase
@@ -8,7 +9,6 @@ import com.karta.budget.data.local.entity.CashEntryEntity
 import com.karta.budget.data.local.entity.ExpenseEntity
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.data.remote.KartaSyncApi
-import com.karta.budget.data.remote.dto.AuthRequest
 import com.karta.budget.data.remote.dto.CardSyncDto
 import com.karta.budget.data.remote.dto.CashEntrySyncDto
 import com.karta.budget.data.remote.dto.ExpenseSyncDto
@@ -17,6 +17,7 @@ import com.karta.budget.data.remote.dto.SyncPullRequest
 import com.karta.budget.data.remote.dto.SyncPushRequest
 import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.model.ExpenseCategory
+import com.karta.budget.domain.worker.CloudSyncWorker
 import com.karta.budget.ui.settings.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import retrofit2.HttpException
 
 data class CloudSyncResult(
@@ -34,12 +36,15 @@ data class CloudSyncResult(
 
 /**
  * Coordinates snapshot push/pull between the offline-first Room [AppDatabase]
- * and the Neon PostgreSQL Vercel sync API.
+ * and the authenticated Karta sync API using Last-Write-Wins (LWW) and soft-delete tombstones.
  */
 class CloudSyncRepository(
+    private val context: Context,
     private val database: AppDatabase,
     private val preferencesRepository: UserPreferencesRepository,
-    private val api: KartaSyncApi = KartaSyncApi.create()
+    private val api: KartaSyncApi = KartaSyncApi.create {
+        runBlocking { preferencesRepository.preferencesFlow.first().sessionToken }
+    }
 ) {
     private val autoSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var autoPushJob: Job? = null
@@ -47,34 +52,35 @@ class CloudSyncRepository(
     fun triggerAutoPush() {
         autoPushJob?.cancel()
         autoPushJob = autoSyncScope.launch {
+            preferencesRepository.markPendingSync()
+            CloudSyncWorker.enqueueOneTimeSync(context)
             delay(600L)
             val prefs = preferencesRepository.preferencesFlow.first()
-            if (prefs.isSignedIn && prefs.syncPin.matches(Regex("^\\d{4,6}$"))) {
+            if (prefs.isSignedIn) {
                 backupNow()
             }
         }
     }
 
+    fun cancelPendingForegroundPush() {
+        autoPushJob?.cancel()
+        autoPushJob = null
+    }
+
     suspend fun backupNow(): Result<CloudSyncResult> = runCatching {
         val prefs = preferencesRepository.preferencesFlow.first()
-        validateCredentials(prefs.username, prefs.syncPin)
+        require(prefs.isSignedIn) {
+            "Sign in to back up your data."
+        }
 
-        val accountId = resolveAccountId(
-            existingAccountId = prefs.neonSyncId,
-            username = prefs.username.trim(),
-            syncPin = prefs.syncPin.trim()
-        )
-
-        val cards = database.cardDao().observeAllCards().first()
-        val expenses = database.expenseDao().observeFilteredExpenses(0L, null).first()
-        val cashEntries = database.cashDao().observeAllEntries().first()
-        val subscriptions = database.subscriptionDao().observeAllSubscriptions().first()
+        val cards = database.cardDao().getAllForSync()
+        val expenses = database.expenseDao().getAllForSync()
+        val cashEntries = database.cashDao().getAllForSync()
+        val subscriptions = database.subscriptionDao().getAllForSync()
 
         val response = try {
             api.push(
                 SyncPushRequest(
-                    accountId = accountId,
-                    syncPin = prefs.syncPin.trim(),
                     cards = cards.map { it.toDto() },
                     expenses = expenses.map { it.toDto() },
                     cashEntries = cashEntries.map { it.toDto() },
@@ -82,13 +88,14 @@ class CloudSyncRepository(
                 )
             )
         } catch (e: HttpException) {
+            if (e.code() == 401) {
+                preferencesRepository.clearAuthSession()
+                throw IllegalStateException("Session expired. Please sign in again.")
+            }
             throw IllegalStateException(parseHttpError(e) ?: "Backup failed (HTTP ${e.code()}).")
         }
 
-        preferencesRepository.updateSyncStatus(
-            accountId = accountId,
-            lastSyncedTimestamp = response.syncedAt
-        )
+        preferencesRepository.markPushSucceeded(response.syncedAt)
 
         val totalRecords = response.counts.cards +
             response.counts.expenses +
@@ -103,49 +110,48 @@ class CloudSyncRepository(
 
     suspend fun restoreFromCloud(): Result<CloudSyncResult> = runCatching {
         val prefs = preferencesRepository.preferencesFlow.first()
-        validateCredentials(prefs.username, prefs.syncPin)
-
-        val accountId = resolveAccountId(
-            existingAccountId = prefs.neonSyncId,
-            username = prefs.username.trim(),
-            syncPin = prefs.syncPin.trim()
-        )
+        require(prefs.isSignedIn) {
+            "Sign in to restore your data."
+        }
 
         val pulled = try {
-            api.pull(
-                SyncPullRequest(
-                    accountId = accountId,
-                    syncPin = prefs.syncPin.trim()
-                )
-            )
+            api.pull(SyncPullRequest(lastPulledAt = prefs.lastPulledAt))
         } catch (e: HttpException) {
+            if (e.code() == 401) {
+                preferencesRepository.clearAuthSession()
+                throw IllegalStateException("Session expired. Please sign in again.")
+            }
             throw IllegalStateException(parseHttpError(e) ?: "Sync failed (HTTP ${e.code()}).")
         }
 
         database.withTransaction {
-            database.expenseDao().deleteAll()
-            database.subscriptionDao().deleteAll()
-            database.cashDao().deleteAll()
-            database.cardDao().deleteAll()
-
-            pulled.cards.forEach { card ->
-                database.cardDao().upsert(card.toEntity())
+            pulled.cards.forEach { dto ->
+                val local = database.cardDao().getById(dto.id)
+                if (local == null || dto.updatedAt >= local.updatedAt) {
+                    database.cardDao().upsert(dto.toEntity())
+                }
             }
-            pulled.expenses.forEach { expense ->
-                database.expenseDao().upsert(expense.toEntity())
+            pulled.expenses.forEach { dto ->
+                val local = database.expenseDao().getById(dto.id)
+                if (local == null || dto.updatedAt >= local.updatedAt) {
+                    database.expenseDao().upsert(dto.toEntity())
+                }
             }
-            pulled.cashEntries.forEach { entry ->
-                database.cashDao().upsert(entry.toEntity())
+            pulled.cashEntries.forEach { dto ->
+                val local = database.cashDao().getById(dto.id)
+                if (local == null || dto.updatedAt >= local.updatedAt) {
+                    database.cashDao().upsert(dto.toEntity())
+                }
             }
-            pulled.subscriptions.forEach { sub ->
-                database.subscriptionDao().upsert(sub.toEntity())
+            pulled.subscriptions.forEach { dto ->
+                val local = database.subscriptionDao().getById(dto.id)
+                if (local == null || dto.updatedAt >= local.updatedAt) {
+                    database.subscriptionDao().upsert(dto.toEntity())
+                }
             }
         }
 
-        preferencesRepository.updateSyncStatus(
-            accountId = accountId,
-            lastSyncedTimestamp = pulled.pulledAt
-        )
+        preferencesRepository.markPullSucceeded(pulled.pulledAt)
 
         val totalRecords = pulled.cards.size +
             pulled.expenses.size +
@@ -156,31 +162,6 @@ class CloudSyncRepository(
             syncedAt = pulled.pulledAt,
             message = "Restored $totalRecords records"
         )
-    }
-
-    private suspend fun resolveAccountId(
-        existingAccountId: String,
-        username: String,
-        syncPin: String
-    ): String {
-        if (existingAccountId.isNotBlank()) return existingAccountId
-        val auth = api.registerOrLogin(
-            AuthRequest(
-                username = username.trim().lowercase(),
-                syncPin = syncPin,
-                mode = "login"
-            )
-        )
-        return auth.accountId
-    }
-
-    private fun validateCredentials(username: String, syncPin: String) {
-        require(username.trim().length >= 2) {
-            "Set a Username in Account first."
-        }
-        require(syncPin.trim().matches(Regex("^\\d{4,6}$"))) {
-            "Enter a 4–6 digit Sync PIN."
-        }
     }
 
     private fun parseHttpError(exception: HttpException): String? = runCatching {
@@ -195,7 +176,9 @@ class CloudSyncRepository(
         lastFourDigits = lastFourDigits,
         spendingLimit = spendingLimit,
         accentHex = accentHex,
-        expirationDate = expirationDate
+        expirationDate = expirationDate,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
     )
 
     private fun ExpenseEntity.toDto() = ExpenseSyncDto(
@@ -205,14 +188,18 @@ class CloudSyncRepository(
         category = category.name,
         timestamp = timestamp,
         cardId = cardId,
-        customCategoryLabel = customCategoryLabel
+        customCategoryLabel = customCategoryLabel,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
     )
 
     private fun CashEntryEntity.toDto() = CashEntrySyncDto(
         id = id,
         amount = amount,
         source = source,
-        timestamp = timestamp
+        timestamp = timestamp,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
     )
 
     private fun SubscriptionEntity.toDto() = SubscriptionSyncDto(
@@ -223,7 +210,9 @@ class CloudSyncRepository(
         nextBillingTimestamp = nextBillingTimestamp,
         reminderDaysBefore = reminderDaysBefore,
         cardId = cardId,
-        customIntervalDays = customIntervalDays
+        customIntervalDays = customIntervalDays,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
     )
 
     private fun CardSyncDto.toEntity() = CardEntity(
@@ -232,7 +221,9 @@ class CloudSyncRepository(
         lastFourDigits = lastFourDigits,
         spendingLimit = spendingLimit,
         accentHex = accentHex,
-        expirationDate = expirationDate
+        expirationDate = expirationDate,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
     )
 
     private fun ExpenseSyncDto.toEntity() = ExpenseEntity(
@@ -242,14 +233,18 @@ class CloudSyncRepository(
         category = ExpenseCategory.entries.firstOrNull { it.name == category } ?: ExpenseCategory.OTHER,
         timestamp = timestamp,
         cardId = cardId,
-        customCategoryLabel = customCategoryLabel
+        customCategoryLabel = customCategoryLabel,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
     )
 
     private fun CashEntrySyncDto.toEntity() = CashEntryEntity(
         id = id,
         amount = amount,
         source = source,
-        timestamp = timestamp
+        timestamp = timestamp,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
     )
 
     private fun SubscriptionSyncDto.toEntity() = SubscriptionEntity(
@@ -260,6 +255,8 @@ class CloudSyncRepository(
         nextBillingTimestamp = nextBillingTimestamp,
         reminderDaysBefore = reminderDaysBefore,
         cardId = cardId,
-        customIntervalDays = customIntervalDays
+        customIntervalDays = customIntervalDays,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
     )
 }

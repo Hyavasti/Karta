@@ -46,8 +46,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karta.budget.ui.theme.KartaError
@@ -71,13 +69,24 @@ fun SettingsScreen(
     onCancelEditProfile: () -> Unit,
     onUsernameChange: (String) -> Unit,
     onSaveProfile: () -> Unit,
-    onSyncPinChange: (String) -> Unit,
     onBackupNow: () -> Unit,
     onRestoreFromCloud: () -> Unit,
     onSignOut: () -> Unit,
+    onSyncAndSignOut: () -> Unit,
+    onSignOutAnyway: () -> Unit,
+    onDismissSignOutDialog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
+
+    if (state.showSignOutConfirmDialog) {
+        SignOutConfirmDialog(
+            isSyncing = state.isSyncing,
+            onSyncAndSignOut = onSyncAndSignOut,
+            onSignOutAnyway = onSignOutAnyway,
+            onDismiss = onDismissSignOutDialog
+        )
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTwoPane = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -107,7 +116,6 @@ fun SettingsScreen(
                     )
                     CloudSyncSectionCard(
                         state = state,
-                        onSyncPinChange = onSyncPinChange,
                         onBackupNow = onBackupNow,
                         onRestoreFromCloud = onRestoreFromCloud
                     )
@@ -152,7 +160,6 @@ fun SettingsScreen(
                 item(key = "settings_cloud_sync") {
                     CloudSyncSectionCard(
                         state = state,
-                        onSyncPinChange = onSyncPinChange,
                         onBackupNow = onBackupNow,
                         onRestoreFromCloud = onRestoreFromCloud
                     )
@@ -259,7 +266,7 @@ private fun ProfileSectionCard(
                     OutlinedTextField(
                         value = state.usernameDraft,
                         onValueChange = onUsernameChange,
-                        label = { Text("Username") },
+                        label = { Text("Display Name") },
                         placeholder = { Text("Your display name") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -317,7 +324,6 @@ private fun ProfileSectionCard(
 @Composable
 private fun CloudSyncSectionCard(
     state: SettingsState,
-    onSyncPinChange: (String) -> Unit,
     onBackupNow: () -> Unit,
     onRestoreFromCloud: () -> Unit
 ) {
@@ -325,8 +331,8 @@ private fun CloudSyncSectionCard(
         val formatted = Instant.ofEpochMilli(timestamp)
             .atZone(ZoneId.systemDefault())
             .format(LastSyncedFormatter)
-        "Last Synced: $formatted"
-    } ?: "Last Synced: Never"
+        if (state.hasPendingSync) "Last Synced: $formatted · Unsynced changes" else "Last Synced: $formatted"
+    } ?: if (state.hasPendingSync) "Last Synced: Never · Unsynced changes" else "Last Synced: Never"
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -352,24 +358,6 @@ private fun CloudSyncSectionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
-            OutlinedTextField(
-                value = state.syncPin,
-                onValueChange = onSyncPinChange,
-                label = { Text("Sync PIN (4–6 digits)") },
-                placeholder = { Text("••••") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

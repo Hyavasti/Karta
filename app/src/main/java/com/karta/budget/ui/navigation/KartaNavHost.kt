@@ -368,10 +368,12 @@ fun KartaNavHost(
                             onCancelEditProfile = settingsViewModel::cancelEditingProfile,
                             onUsernameChange = settingsViewModel::onUsernameDraftChange,
                             onSaveProfile = settingsViewModel::saveProfile,
-                            onSyncPinChange = settingsViewModel::onSyncPinChange,
                             onBackupNow = settingsViewModel::backupNow,
                             onRestoreFromCloud = settingsViewModel::restoreFromCloud,
-                            onSignOut = settingsViewModel::signOut
+                            onSignOut = settingsViewModel::requestSignOut,
+                            onSyncAndSignOut = settingsViewModel::syncAndSignOut,
+                            onSignOutAnyway = settingsViewModel::confirmSignOutAnyway,
+                            onDismissSignOutDialog = settingsViewModel::dismissSignOutDialog
                         )
                     }
                 }

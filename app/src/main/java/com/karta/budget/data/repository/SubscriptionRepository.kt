@@ -26,10 +26,15 @@ class SubscriptionRepository(
         subscriptionDao.getSubscriptionsDueForReminder(nowMillis)
 
     suspend fun saveSubscription(subscription: SubscriptionEntity): Long =
-        subscriptionDao.upsert(subscription).also { onLocalMutation() }
+        subscriptionDao.upsert(
+            subscription.copy(
+                updatedAt = System.currentTimeMillis(),
+                isDeleted = false
+            )
+        ).also { onLocalMutation() }
 
     suspend fun deleteSubscription(subscriptionId: Long) {
-        subscriptionDao.deleteById(subscriptionId)
+        subscriptionDao.softDeleteById(subscriptionId, System.currentTimeMillis())
         onLocalMutation()
     }
 }

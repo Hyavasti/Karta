@@ -1,23 +1,31 @@
 package com.karta.budget.data.repository
 
+import android.content.Context
 import androidx.room.withTransaction
 import com.google.gson.JsonParser
 import com.karta.budget.data.local.AppDatabase
 import com.karta.budget.data.remote.KartaSyncApi
 import com.karta.budget.data.remote.dto.AuthRequest
 import com.karta.budget.data.remote.dto.AuthResponse
+import com.karta.budget.domain.worker.CloudSyncWorker
+import com.karta.budget.domain.worker.ReminderScheduler
 import com.karta.budget.ui.auth.AuthMode
 import com.karta.budget.ui.settings.UserPreferencesRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import retrofit2.HttpException
 
 /**
- * Coordinates user registration/login with Neon and hydrates local Room data on sign-in.
+ * Coordinates user registration/login, session-token lifecycle, and safe sign-out cleanup.
  */
 class AuthRepository(
+    private val context: Context,
     private val database: AppDatabase,
     private val preferencesRepository: UserPreferencesRepository,
     private val cloudSyncRepository: CloudSyncRepository,
-    private val api: KartaSyncApi = KartaSyncApi.create()
+    private val api: KartaSyncApi = KartaSyncApi.create {
+        runBlocking { preferencesRepository.preferencesFlow.first().sessionToken }
+    }
 ) {
     suspend fun authenticate(
         username: String,
@@ -46,23 +54,38 @@ class AuthRepository(
             throw IllegalStateException(parseHttpError(e) ?: "Authentication failed (${e.code()}).")
         }
 
+        val token = authResponse.sessionToken?.trim().orEmpty()
+        require(token.isNotEmpty()) {
+            "Server did not return a session token. Please redeploy sync-api to Vercel."
+        }
+
         preferencesRepository.saveAuthSession(
             accountId = authResponse.accountId,
             username = authResponse.username,
-            syncPin = trimmedPin
+            sessionToken = token
         )
 
         val pullResult = cloudSyncRepository.restoreFromCloud()
         if (pullResult.isFailure) {
             preferencesRepository.clearAuthSession()
             throw pullResult.exceptionOrNull()
-                ?: IllegalStateException("Signed in, but failed to sync your cloud data.")
+                ?: IllegalStateException("Signed in, but failed to sync your data.")
         }
+
+        CloudSyncWorker.ensurePeriodicSyncSchedule(context)
+        ReminderScheduler.ensureDailyReminderSchedule(context)
 
         authResponse
     }
 
     suspend fun signOut() {
+        cloudSyncRepository.cancelPendingForegroundPush()
+        CloudSyncWorker.cancelAllSyncWork(context)
+        ReminderScheduler.cancelAllReminders(context)
+
+        // Best-effort server session revocation; never block sign-out when offline
+        runCatching { api.logout() }
+
         database.withTransaction {
             database.expenseDao().deleteAll()
             database.subscriptionDao().deleteAll()

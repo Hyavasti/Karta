@@ -34,5 +34,7 @@ data class ExpenseEntity(
     val category: ExpenseCategory,
     val timestamp: Long,
     val cardId: Long? = null,
-    val customCategoryLabel: String? = null
+    val customCategoryLabel: String? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
 )

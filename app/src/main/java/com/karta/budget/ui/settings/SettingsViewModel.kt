@@ -21,25 +21,25 @@ class SettingsViewModel(
     private val isEditingProfile = MutableStateFlow(false)
     private val usernameDraft = MutableStateFlow<String?>(null)
     private val savedMessage = MutableStateFlow<String?>(null)
-    private val syncPinDraft = MutableStateFlow<String?>(null)
+    private val showSignOutConfirmDialog = MutableStateFlow(false)
     private val isSyncing = MutableStateFlow(false)
     private val syncStatusMessage = MutableStateFlow<String?>(null)
     private val syncErrorMessage = MutableStateFlow<String?>(null)
 
     private data class SyncUiInputs(
-        val pinDraft: String?,
+        val showSignOutDialog: Boolean,
         val syncing: Boolean,
         val statusMsg: String?,
         val errorMsg: String?
     )
 
     private val syncInputsFlow = combine(
-        syncPinDraft,
+        showSignOutConfirmDialog,
         isSyncing,
         syncStatusMessage,
         syncErrorMessage
-    ) { pin, syncing, status, error ->
-        SyncUiInputs(pin, syncing, status, error)
+    ) { showDialog, syncing, status, error ->
+        SyncUiInputs(showDialog, syncing, status, error)
     }
 
     val uiState: StateFlow<SettingsState> =
@@ -54,12 +54,13 @@ class SettingsViewModel(
                 themeMode = prefs.themeMode,
                 accentColor = prefs.accentColor,
                 currency = prefs.currency,
-                username = prefs.username,
-                usernameDraft = nameDraft ?: prefs.username,
+                username = prefs.effectiveDisplayName,
+                usernameDraft = nameDraft ?: prefs.effectiveDisplayName,
                 isEditingProfile = editing,
                 profileSavedMessage = message,
-                syncPin = syncInputs.pinDraft ?: prefs.syncPin,
                 lastSyncedTimestamp = prefs.lastSyncedTimestamp,
+                hasPendingSync = prefs.hasPendingSync,
+                showSignOutConfirmDialog = syncInputs.showSignOutDialog,
                 isSyncing = syncInputs.syncing,
                 syncStatusMessage = syncInputs.statusMsg,
                 syncErrorMessage = syncInputs.errorMsg
@@ -106,20 +107,10 @@ class SettingsViewModel(
     fun saveProfile() {
         val name = usernameDraft.value ?: uiState.value.username
         viewModelScope.launch {
-            preferencesRepository.updateProfile(username = name, neonSyncId = "")
+            preferencesRepository.updateDisplayName(name)
             usernameDraft.value = null
             isEditingProfile.value = false
-            savedMessage.value = "Saved locally"
-        }
-    }
-
-    fun onSyncPinChange(value: String) {
-        val digitsOnly = value.filter { it.isDigit() }.take(6)
-        syncPinDraft.value = digitsOnly
-        syncErrorMessage.value = null
-        syncStatusMessage.value = null
-        viewModelScope.launch {
-            preferencesRepository.updateCloudSyncPin(digitsOnly)
+            savedMessage.value = "Display name updated"
         }
     }
 
@@ -129,7 +120,6 @@ class SettingsViewModel(
             isSyncing.value = true
             syncErrorMessage.value = null
             syncStatusMessage.value = null
-            preferencesRepository.updateCloudSyncPin(uiState.value.syncPin)
             cloudSyncRepository.backupNow().fold(
                 onSuccess = { result ->
                     syncStatusMessage.value = result.message
@@ -148,7 +138,6 @@ class SettingsViewModel(
             isSyncing.value = true
             syncErrorMessage.value = null
             syncStatusMessage.value = null
-            preferencesRepository.updateCloudSyncPin(uiState.value.syncPin)
             cloudSyncRepository.restoreFromCloud().fold(
                 onSuccess = { result ->
                     syncStatusMessage.value = result.message
@@ -161,9 +150,46 @@ class SettingsViewModel(
         }
     }
 
-    fun signOut() {
+    fun requestSignOut() {
+        if (uiState.value.hasPendingSync) {
+            showSignOutConfirmDialog.value = true
+        } else {
+            viewModelScope.launch {
+                authRepository.signOut()
+            }
+        }
+    }
+
+    fun syncAndSignOut() {
+        if (isSyncing.value) return
+        viewModelScope.launch {
+            isSyncing.value = true
+            syncErrorMessage.value = null
+            val result = cloudSyncRepository.backupNow()
+            isSyncing.value = false
+            result.fold(
+                onSuccess = {
+                    showSignOutConfirmDialog.value = false
+                    authRepository.signOut()
+                },
+                onFailure = { error ->
+                    showSignOutConfirmDialog.value = false
+                    syncErrorMessage.value = error.message ?: "Sync failed before sign out"
+                }
+            )
+        }
+    }
+
+    fun confirmSignOutAnyway() {
+        showSignOutConfirmDialog.value = false
         viewModelScope.launch {
             authRepository.signOut()
+        }
+    }
+
+    fun dismissSignOutDialog() {
+        if (!isSyncing.value) {
+            showSignOutConfirmDialog.value = false
         }
     }
 

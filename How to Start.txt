@@ -12,3 +12,8 @@ $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";"
 git add .
 git commit -m "Enforce case-insensitive usernames and redesign AuthScreen"
 git push
+
+
+run in phone 
+adb devices - to see if it detects phone
+.\gradlew.bat installDebug; if ($?) { adb shell am start -n com.karta.budget/.MainActivity } - to start project

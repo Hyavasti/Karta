@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { isValidSyncPin, verifyAccountCredentials } from '../../lib/auth';
 import { getSql } from '../../lib/db';
 import { ensureSchema } from '../../lib/schema';
+import { authenticateRequest } from '../../lib/session';
 import type {
   CardPayload,
   CashEntryPayload,
@@ -16,119 +16,109 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const accountId = req.body?.accountId;
-    const syncPin = req.body?.syncPin;
-
-    if (typeof accountId !== 'string' || accountId.trim().length === 0) {
-      return res.status(400).json({ error: 'accountId is required' });
-    }
-    if (!isValidSyncPin(syncPin)) {
-      return res.status(400).json({ error: 'Sync PIN must be 4 to 6 digits' });
-    }
-
     await ensureSchema();
 
-    const authorized = await verifyAccountCredentials(accountId, syncPin);
-    if (!authorized) {
-      return res.status(401).json({ error: 'Invalid account credentials' });
+    const session = await authenticateRequest(req);
+    if (!session) {
+      return res.status(401).json({ error: 'Unauthorized' });
     }
 
+    const accountId = session.userId;
     const cards: CardPayload[] = Array.isArray(req.body?.cards) ? req.body.cards : [];
     const expenses: ExpensePayload[] = Array.isArray(req.body?.expenses) ? req.body.expenses : [];
     const cashEntries: CashEntryPayload[] = Array.isArray(req.body?.cashEntries) ? req.body.cashEntries : [];
     const subscriptions: SubscriptionPayload[] = Array.isArray(req.body?.subscriptions) ? req.body.subscriptions : [];
 
     const sql = getSql();
+    const now = Date.now();
 
-    await sql.transaction((tx) => {
-      const queries = [];
+    if (cards.length > 0 || expenses.length > 0 || cashEntries.length > 0 || subscriptions.length > 0) {
+      await sql.transaction((tx) => {
+        const queries = [];
 
-      for (const card of cards) {
-        queries.push(
-          tx`INSERT INTO karta_cards (account_id, local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, updated_at)
-             VALUES (${accountId}, ${card.id}, ${card.cardName}, ${card.lastFourDigits}, ${card.spendingLimit}, ${card.accentHex}, ${card.expirationDate ?? ''}, NOW())
-             ON CONFLICT (account_id, local_id) DO UPDATE SET
-               card_name = EXCLUDED.card_name,
-               last_four_digits = EXCLUDED.last_four_digits,
-               spending_limit = EXCLUDED.spending_limit,
-               accent_hex = EXCLUDED.accent_hex,
-               expiration_date = EXCLUDED.expiration_date,
-               updated_at = NOW()`
-        );
-      }
-      const cardIds = cards.map((c) => c.id);
-      if (cardIds.length === 0) {
-        queries.push(tx`DELETE FROM karta_cards WHERE account_id = ${accountId}`);
-      } else {
-        queries.push(tx`DELETE FROM karta_cards WHERE account_id = ${accountId} AND NOT (local_id = ANY(${cardIds}::bigint[]))`);
-      }
+        // 1. Parent table: karta_cards
+        for (const card of cards) {
+          const updatedAt = Number(card.updatedAt) || now;
+          const isDeleted = Boolean(card.isDeleted);
+          queries.push(
+            tx`INSERT INTO karta_cards (account_id, local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, updated_at, is_deleted)
+               VALUES (${accountId}, ${card.id}, ${card.cardName}, ${card.lastFourDigits}, ${card.spendingLimit}, ${card.accentHex}, ${card.expirationDate ?? ''}, ${updatedAt}, ${isDeleted})
+               ON CONFLICT (account_id, local_id) DO UPDATE SET
+                 card_name = EXCLUDED.card_name,
+                 last_four_digits = EXCLUDED.last_four_digits,
+                 spending_limit = EXCLUDED.spending_limit,
+                 accent_hex = EXCLUDED.accent_hex,
+                 expiration_date = EXCLUDED.expiration_date,
+                 updated_at = EXCLUDED.updated_at,
+                 is_deleted = EXCLUDED.is_deleted
+               WHERE EXCLUDED.updated_at > karta_cards.updated_at`
+          );
+        }
 
-      for (const expense of expenses) {
-        queries.push(
-          tx`INSERT INTO karta_expenses (account_id, local_id, title, amount, category, timestamp, card_id, custom_category_label, updated_at)
-             VALUES (${accountId}, ${expense.id}, ${expense.title}, ${expense.amount}, ${expense.category}, ${expense.timestamp}, ${expense.cardId ?? null}, ${expense.customCategoryLabel ?? null}, NOW())
-             ON CONFLICT (account_id, local_id) DO UPDATE SET
-               title = EXCLUDED.title,
-               amount = EXCLUDED.amount,
-               category = EXCLUDED.category,
-               timestamp = EXCLUDED.timestamp,
-               card_id = EXCLUDED.card_id,
-               custom_category_label = EXCLUDED.custom_category_label,
-               updated_at = NOW()`
-        );
-      }
-      const expenseIds = expenses.map((e) => e.id);
-      if (expenseIds.length === 0) {
-        queries.push(tx`DELETE FROM karta_expenses WHERE account_id = ${accountId}`);
-      } else {
-        queries.push(tx`DELETE FROM karta_expenses WHERE account_id = ${accountId} AND NOT (local_id = ANY(${expenseIds}::bigint[]))`);
-      }
+        // 2. Child table: karta_expenses
+        for (const expense of expenses) {
+          const updatedAt = Number(expense.updatedAt) || now;
+          const isDeleted = Boolean(expense.isDeleted);
+          queries.push(
+            tx`INSERT INTO karta_expenses (account_id, local_id, title, amount, category, timestamp, card_id, custom_category_label, updated_at, is_deleted)
+               VALUES (${accountId}, ${expense.id}, ${expense.title}, ${expense.amount}, ${expense.category}, ${expense.timestamp}, ${expense.cardId ?? null}, ${expense.customCategoryLabel ?? null}, ${updatedAt}, ${isDeleted})
+               ON CONFLICT (account_id, local_id) DO UPDATE SET
+                 title = EXCLUDED.title,
+                 amount = EXCLUDED.amount,
+                 category = EXCLUDED.category,
+                 timestamp = EXCLUDED.timestamp,
+                 card_id = EXCLUDED.card_id,
+                 custom_category_label = EXCLUDED.custom_category_label,
+                 updated_at = EXCLUDED.updated_at,
+                 is_deleted = EXCLUDED.is_deleted
+               WHERE EXCLUDED.updated_at > karta_expenses.updated_at`
+          );
+        }
 
-      for (const entry of cashEntries) {
-        queries.push(
-          tx`INSERT INTO karta_cash_entries (account_id, local_id, amount, source, timestamp, updated_at)
-             VALUES (${accountId}, ${entry.id}, ${entry.amount}, ${entry.source ?? null}, ${entry.timestamp}, NOW())
-             ON CONFLICT (account_id, local_id) DO UPDATE SET
-               amount = EXCLUDED.amount,
-               source = EXCLUDED.source,
-               timestamp = EXCLUDED.timestamp,
-               updated_at = NOW()`
-        );
-      }
-      const cashIds = cashEntries.map((c) => c.id);
-      if (cashIds.length === 0) {
-        queries.push(tx`DELETE FROM karta_cash_entries WHERE account_id = ${accountId}`);
-      } else {
-        queries.push(tx`DELETE FROM karta_cash_entries WHERE account_id = ${accountId} AND NOT (local_id = ANY(${cashIds}::bigint[]))`);
-      }
+        // 3. Independent table: karta_cash_entries
+        for (const entry of cashEntries) {
+          const updatedAt = Number(entry.updatedAt) || now;
+          const isDeleted = Boolean(entry.isDeleted);
+          queries.push(
+            tx`INSERT INTO karta_cash_entries (account_id, local_id, amount, source, timestamp, updated_at, is_deleted)
+               VALUES (${accountId}, ${entry.id}, ${entry.amount}, ${entry.source ?? null}, ${entry.timestamp}, ${updatedAt}, ${isDeleted})
+               ON CONFLICT (account_id, local_id) DO UPDATE SET
+                 amount = EXCLUDED.amount,
+                 source = EXCLUDED.source,
+                 timestamp = EXCLUDED.timestamp,
+                 updated_at = EXCLUDED.updated_at,
+                 is_deleted = EXCLUDED.is_deleted
+               WHERE EXCLUDED.updated_at > karta_cash_entries.updated_at`
+          );
+        }
 
-      for (const sub of subscriptions) {
-        queries.push(
-          tx`INSERT INTO karta_subscriptions (account_id, local_id, service_name, amount, billing_cycle, next_billing_timestamp, reminder_days_before, card_id, custom_interval_days, updated_at)
-             VALUES (${accountId}, ${sub.id}, ${sub.serviceName}, ${sub.amount}, ${sub.billingCycle}, ${sub.nextBillingTimestamp}, ${sub.reminderDaysBefore}, ${sub.cardId ?? null}, ${sub.customIntervalDays ?? null}, NOW())
-             ON CONFLICT (account_id, local_id) DO UPDATE SET
-               service_name = EXCLUDED.service_name,
-               amount = EXCLUDED.amount,
-               billing_cycle = EXCLUDED.billing_cycle,
-               next_billing_timestamp = EXCLUDED.next_billing_timestamp,
-               reminder_days_before = EXCLUDED.reminder_days_before,
-               card_id = EXCLUDED.card_id,
-               custom_interval_days = EXCLUDED.custom_interval_days,
-               updated_at = NOW()`
-        );
-      }
-      const subIds = subscriptions.map((s) => s.id);
-      if (subIds.length === 0) {
-        queries.push(tx`DELETE FROM karta_subscriptions WHERE account_id = ${accountId}`);
-      } else {
-        queries.push(tx`DELETE FROM karta_subscriptions WHERE account_id = ${accountId} AND NOT (local_id = ANY(${subIds}::bigint[]))`);
-      }
+        // 4. Child table: karta_subscriptions
+        for (const sub of subscriptions) {
+          const updatedAt = Number(sub.updatedAt) || now;
+          const isDeleted = Boolean(sub.isDeleted);
+          queries.push(
+            tx`INSERT INTO karta_subscriptions (account_id, local_id, service_name, amount, billing_cycle, next_billing_timestamp, reminder_days_before, card_id, custom_interval_days, updated_at, is_deleted)
+               VALUES (${accountId}, ${sub.id}, ${sub.serviceName}, ${sub.amount}, ${sub.billingCycle}, ${sub.nextBillingTimestamp}, ${sub.reminderDaysBefore}, ${sub.cardId ?? null}, ${sub.customIntervalDays ?? null}, ${updatedAt}, ${isDeleted})
+               ON CONFLICT (account_id, local_id) DO UPDATE SET
+                 service_name = EXCLUDED.service_name,
+                 amount = EXCLUDED.amount,
+                 billing_cycle = EXCLUDED.billing_cycle,
+                 next_billing_timestamp = EXCLUDED.next_billing_timestamp,
+                 reminder_days_before = EXCLUDED.reminder_days_before,
+                 card_id = EXCLUDED.card_id,
+                 custom_interval_days = EXCLUDED.custom_interval_days,
+                 updated_at = EXCLUDED.updated_at,
+                 is_deleted = EXCLUDED.is_deleted
+               WHERE EXCLUDED.updated_at > karta_subscriptions.updated_at`
+          );
+        }
 
-      return queries;
-    });
+        return queries;
+      });
+    }
 
     return res.status(200).json({
-      syncedAt: Date.now(),
+      syncedAt: now,
       counts: {
         cards: cards.length,
         expenses: expenses.length,

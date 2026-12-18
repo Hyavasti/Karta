@@ -2,6 +2,7 @@ package com.karta.budget.data.remote
 
 import com.karta.budget.data.remote.dto.AuthRequest
 import com.karta.budget.data.remote.dto.AuthResponse
+import com.karta.budget.data.remote.dto.LogoutResponse
 import com.karta.budget.data.remote.dto.SyncPullRequest
 import com.karta.budget.data.remote.dto.SyncPullResponse
 import com.karta.budget.data.remote.dto.SyncPushRequest
@@ -18,6 +19,9 @@ interface KartaSyncApi {
     @POST("api/auth/register-or-login")
     suspend fun registerOrLogin(@Body request: AuthRequest): AuthResponse
 
+    @POST("api/auth/logout")
+    suspend fun logout(): LogoutResponse
+
     @POST("api/sync/push")
     suspend fun push(@Body request: SyncPushRequest): SyncPushResponse
 
@@ -27,8 +31,9 @@ interface KartaSyncApi {
     companion object {
         const val BASE_URL = "https://karta-seven-sigma.vercel.app/"
 
-        fun create(): KartaSyncApi {
+        fun create(tokenProvider: () -> String? = { null }): KartaSyncApi {
             val client = OkHttpClient.Builder()
+                .addInterceptor(AuthInterceptor(tokenProvider))
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(25, TimeUnit.SECONDS)
                 .writeTimeout(25, TimeUnit.SECONDS)

@@ -19,19 +19,28 @@ interface SubscriptionDao {
     @Delete
     suspend fun delete(subscription: SubscriptionEntity)
 
+    @Query("UPDATE subscriptions SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :subscriptionId")
+    suspend fun softDeleteById(subscriptionId: Long, updatedAt: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM subscriptions WHERE id = :subscriptionId")
     suspend fun deleteById(subscriptionId: Long)
 
     @Query("DELETE FROM subscriptions")
     suspend fun deleteAll()
 
-    @Query("SELECT * FROM subscriptions ORDER BY nextBillingTimestamp ASC")
+    @Query("SELECT * FROM subscriptions")
+    suspend fun getAllForSync(): List<SubscriptionEntity>
+
+    @Query("SELECT * FROM subscriptions WHERE id = :subscriptionId LIMIT 1")
+    suspend fun getById(subscriptionId: Long): SubscriptionEntity?
+
+    @Query("SELECT * FROM subscriptions WHERE isDeleted = 0 ORDER BY nextBillingTimestamp ASC")
     fun observeAllSubscriptions(): Flow<List<SubscriptionEntity>>
 
     @Query(
         """
         SELECT * FROM subscriptions
-        WHERE cardId = :cardId
+        WHERE isDeleted = 0 AND cardId = :cardId
         ORDER BY nextBillingTimestamp ASC
         """
     )
@@ -40,7 +49,7 @@ interface SubscriptionDao {
     @Query(
         """
         SELECT * FROM subscriptions
-        WHERE nextBillingTimestamp <= :untilTimestamp
+        WHERE isDeleted = 0 AND nextBillingTimestamp <= :untilTimestamp
         ORDER BY nextBillingTimestamp ASC
         """
     )
@@ -49,7 +58,8 @@ interface SubscriptionDao {
     @Query(
         """
         SELECT * FROM subscriptions
-        WHERE (nextBillingTimestamp - (reminderDaysBefore * 86400000)) <= :nowMillis
+        WHERE isDeleted = 0
+            AND (nextBillingTimestamp - (reminderDaysBefore * 86400000)) <= :nowMillis
             AND nextBillingTimestamp >= :nowMillis
         ORDER BY nextBillingTimestamp ASC
         """

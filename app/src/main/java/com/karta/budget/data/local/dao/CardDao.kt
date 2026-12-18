@@ -20,26 +20,35 @@ interface CardDao {
     @Delete
     suspend fun delete(card: CardEntity)
 
+    @Query("UPDATE cards SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :cardId")
+    suspend fun softDeleteById(cardId: Long, updatedAt: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM cards WHERE id = :cardId")
     suspend fun deleteById(cardId: Long)
 
     @Query("DELETE FROM cards")
     suspend fun deleteAll()
 
-    @Query("SELECT * FROM cards ORDER BY cardName ASC")
+    @Query("SELECT * FROM cards")
+    suspend fun getAllForSync(): List<CardEntity>
+
+    @Query("SELECT * FROM cards WHERE id = :cardId LIMIT 1")
+    suspend fun getById(cardId: Long): CardEntity?
+
+    @Query("SELECT * FROM cards WHERE isDeleted = 0 ORDER BY cardName ASC")
     fun observeAllCards(): Flow<List<CardEntity>>
 
-    @Query("SELECT * FROM cards WHERE id = :cardId")
+    @Query("SELECT * FROM cards WHERE id = :cardId AND isDeleted = 0")
     fun observeCardById(cardId: Long): Flow<CardEntity?>
 
     @Query(
         """
         SELECT c.*,
-            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0) AS totalSpent,
-            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0)) AS remainingLimit,
-            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id) AS subscriptionCount
+            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id AND e.isDeleted = 0), 0.0) AS totalSpent,
+            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id AND e.isDeleted = 0), 0.0)) AS remainingLimit,
+            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id AND s.isDeleted = 0) AS subscriptionCount
         FROM cards c
-        WHERE c.id = :cardId
+        WHERE c.id = :cardId AND c.isDeleted = 0
         """
     )
     fun observeCardSummary(cardId: Long): Flow<CardSummary?>
@@ -47,10 +56,11 @@ interface CardDao {
     @Query(
         """
         SELECT c.*,
-            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0) AS totalSpent,
-            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0)) AS remainingLimit,
-            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id) AS subscriptionCount
+            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id AND e.isDeleted = 0), 0.0) AS totalSpent,
+            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id AND e.isDeleted = 0), 0.0)) AS remainingLimit,
+            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id AND s.isDeleted = 0) AS subscriptionCount
         FROM cards c
+        WHERE c.isDeleted = 0
         ORDER BY c.cardName ASC
         """
     )

@@ -8,8 +8,9 @@ data class SettingsState(
     val usernameDraft: String = "",
     val isEditingProfile: Boolean = false,
     val profileSavedMessage: String? = null,
-    val syncPin: String = "",
     val lastSyncedTimestamp: Long? = null,
+    val hasPendingSync: Boolean = false,
+    val showSignOutConfirmDialog: Boolean = false,
     val isSyncing: Boolean = false,
     val syncStatusMessage: String? = null,
     val syncErrorMessage: String? = null

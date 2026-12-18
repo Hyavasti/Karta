@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { isValidSyncPin, verifyAccountCredentials } from '../../lib/auth';
 import { getSql } from '../../lib/db';
 import { ensureSchema } from '../../lib/schema';
+import { authenticateRequest } from '../../lib/session';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -10,62 +10,65 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const accountId = req.body?.accountId;
-    const syncPin = req.body?.syncPin;
-
-    if (typeof accountId !== 'string' || accountId.trim().length === 0) {
-      return res.status(400).json({ error: 'accountId is required' });
-    }
-    if (!isValidSyncPin(syncPin)) {
-      return res.status(400).json({ error: 'Sync PIN must be 4 to 6 digits' });
-    }
-
     await ensureSchema();
 
-    const authorized = await verifyAccountCredentials(accountId, syncPin);
-    if (!authorized) {
-      return res.status(401).json({ error: 'Invalid account credentials' });
+    const session = await authenticateRequest(req);
+    if (!session) {
+      return res.status(401).json({ error: 'Unauthorized' });
     }
 
+    const accountId = session.userId;
+    const rawLastPulledAt = req.body?.lastPulledAt;
+    const lastPulledAt = typeof rawLastPulledAt === 'number' && Number.isFinite(rawLastPulledAt) && rawLastPulledAt > 0
+      ? Math.floor(rawLastPulledAt)
+      : 0;
+
     const sql = getSql();
+    const pulledAt = Date.now();
 
     const [cards, expenses, cashEntries, subscriptions] = await Promise.all([
       sql`
-        SELECT local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date
+        SELECT local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, updated_at, is_deleted
         FROM karta_cards
         WHERE account_id = ${accountId}
+          AND updated_at > ${lastPulledAt}
         ORDER BY local_id ASC
       `,
       sql`
-        SELECT local_id, title, amount, category, timestamp, card_id, custom_category_label
+        SELECT local_id, title, amount, category, timestamp, card_id, custom_category_label, updated_at, is_deleted
         FROM karta_expenses
         WHERE account_id = ${accountId}
+          AND updated_at > ${lastPulledAt}
         ORDER BY timestamp DESC
       `,
       sql`
-        SELECT local_id, amount, source, timestamp
+        SELECT local_id, amount, source, timestamp, updated_at, is_deleted
         FROM karta_cash_entries
         WHERE account_id = ${accountId}
+          AND updated_at > ${lastPulledAt}
         ORDER BY timestamp DESC
       `,
       sql`
-        SELECT local_id, service_name, amount, billing_cycle, next_billing_timestamp, reminder_days_before, card_id, custom_interval_days
+        SELECT local_id, service_name, amount, billing_cycle, next_billing_timestamp, reminder_days_before, card_id, custom_interval_days, updated_at, is_deleted
         FROM karta_subscriptions
         WHERE account_id = ${accountId}
+          AND updated_at > ${lastPulledAt}
         ORDER BY next_billing_timestamp ASC
       `
     ]);
 
     return res.status(200).json({
       accountId,
-      pulledAt: Date.now(),
+      pulledAt,
       cards: cards.map((row) => ({
         id: Number(row.local_id),
         cardName: row.card_name as string,
         lastFourDigits: row.last_four_digits as string,
         spendingLimit: Number(row.spending_limit),
         accentHex: row.accent_hex as string,
-        expirationDate: (row.expiration_date as string) ?? ''
+        expirationDate: (row.expiration_date as string) ?? '',
+        updatedAt: Number(row.updated_at),
+        isDeleted: Boolean(row.is_deleted)
       })),
       expenses: expenses.map((row) => ({
         id: Number(row.local_id),
@@ -74,13 +77,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         category: row.category as string,
         timestamp: Number(row.timestamp),
         cardId: row.card_id === null ? null : Number(row.card_id),
-        customCategoryLabel: (row.custom_category_label as string | null) ?? null
+        customCategoryLabel: (row.custom_category_label as string | null) ?? null,
+        updatedAt: Number(row.updated_at),
+        isDeleted: Boolean(row.is_deleted)
       })),
       cashEntries: cashEntries.map((row) => ({
         id: Number(row.local_id),
         amount: Number(row.amount),
         source: (row.source as string | null) ?? null,
-        timestamp: Number(row.timestamp)
+        timestamp: Number(row.timestamp),
+        updatedAt: Number(row.updated_at),
+        isDeleted: Boolean(row.is_deleted)
       })),
       subscriptions: subscriptions.map((row) => ({
         id: Number(row.local_id),
@@ -90,7 +97,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         nextBillingTimestamp: Number(row.next_billing_timestamp),
         reminderDaysBefore: Number(row.reminder_days_before),
         cardId: row.card_id === null ? null : Number(row.card_id),
-        customIntervalDays: row.custom_interval_days === null ? null : Number(row.custom_interval_days)
+        customIntervalDays: row.custom_interval_days === null ? null : Number(row.custom_interval_days),
+        updatedAt: Number(row.updated_at),
+        isDeleted: Boolean(row.is_deleted)
       }))
     });
   } catch (error) {

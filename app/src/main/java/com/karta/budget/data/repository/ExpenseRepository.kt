@@ -45,10 +45,15 @@ class ExpenseRepository(
         expenseDao.observeExpensesForCard(cardId)
 
     suspend fun saveExpense(expense: ExpenseEntity): Long =
-        expenseDao.upsert(expense).also { onLocalMutation() }
+        expenseDao.upsert(
+            expense.copy(
+                updatedAt = System.currentTimeMillis(),
+                isDeleted = false
+            )
+        ).also { onLocalMutation() }
 
     suspend fun deleteExpense(expenseId: Long) {
-        expenseDao.deleteById(expenseId)
+        expenseDao.softDeleteById(expenseId, System.currentTimeMillis())
         onLocalMutation()
     }
 }

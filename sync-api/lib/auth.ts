@@ -1,36 +1,55 @@
 import crypto from 'node:crypto';
-import { getSql } from './db';
 
 const PIN_REGEX = /^\d{4,6}$/;
+const SCRYPT_KEY_LEN = 64;
+const SALT_BYTES = 16;
+
+export interface PinVerificationResult {
+  valid: boolean;
+  needsRehash: boolean;
+}
 
 export function isValidSyncPin(pin: unknown): pin is string {
   return typeof pin === 'string' && PIN_REGEX.test(pin);
 }
 
 export function hashSyncPin(pin: string): string {
-  return crypto.createHash('sha256').update(pin, 'utf8').digest('hex');
+  const salt = crypto.randomBytes(SALT_BYTES).toString('hex');
+  const derived = crypto.scryptSync(pin, salt, SCRYPT_KEY_LEN).toString('hex');
+  return `${salt}:${derived}`;
 }
 
-export function verifyPinHash(pin: string, expectedHash: string): boolean {
-  const actual = Buffer.from(hashSyncPin(pin), 'hex');
-  const expected = Buffer.from(expectedHash, 'hex');
-  if (actual.length !== expected.length) return false;
-  return crypto.timingSafeEqual(actual, expected);
+export function verifyPinHash(pin: string, storedHash: string): PinVerificationResult {
+  if (storedHash.includes(':')) {
+    const [salt, expectedHex] = storedHash.split(':');
+    if (!salt || !expectedHex) {
+      return { valid: false, needsRehash: false };
+    }
+    const actual = crypto.scryptSync(pin, salt, SCRYPT_KEY_LEN);
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (actual.length !== expected.length) {
+      return { valid: false, needsRehash: false };
+    }
+    return {
+      valid: crypto.timingSafeEqual(actual, expected),
+      needsRehash: false
+    };
+  }
+
+  // Legacy SHA-256 verification with transparent upgrade signal
+  const legacyActual = crypto.createHash('sha256').update(pin, 'utf8').digest();
+  const legacyExpected = Buffer.from(storedHash, 'hex');
+  if (legacyActual.length !== legacyExpected.length) {
+    return { valid: false, needsRehash: false };
+  }
+  const valid = crypto.timingSafeEqual(legacyActual, legacyExpected);
+  return { valid, needsRehash: valid };
 }
 
-export async function verifyAccountCredentials(
-  accountId: string,
-  syncPin: string
-): Promise<boolean> {
-  const sql = getSql();
-  const rows = await sql`
-    SELECT sync_pin_hash
-    FROM karta_users
-    WHERE account_id = ${accountId}
-    LIMIT 1
-  `;
+export function generateSessionToken(): string {
+  return crypto.randomBytes(32).toString('hex');
+}
 
-  if (rows.length === 0) return false;
-  const storedHash = rows[0].sync_pin_hash as string;
-  return verifyPinHash(syncPin, storedHash);
+export function hashSessionToken(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
 }

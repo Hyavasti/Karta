@@ -3,6 +3,7 @@ package com.karta.budget.data.local.dao;
 import android.database.Cursor;
 import android.os.CancellationSignal;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.room.CoroutinesRoom;
 import androidx.room.EntityDeletionOrUpdateAdapter;
 import androidx.room.EntityInsertionAdapter;
@@ -41,6 +42,8 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
 
   private final EntityDeletionOrUpdateAdapter<SubscriptionEntity> __deletionAdapterOfSubscriptionEntity;
 
+  private final SharedSQLiteStatement __preparedStmtOfSoftDeleteById;
+
   private final SharedSQLiteStatement __preparedStmtOfDeleteById;
 
   private final SharedSQLiteStatement __preparedStmtOfDeleteAll;
@@ -64,6 +67,14 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
         statement.bindLong(1, entity.getId());
       }
     };
+    this.__preparedStmtOfSoftDeleteById = new SharedSQLiteStatement(__db) {
+      @Override
+      @NonNull
+      public String createQuery() {
+        final String _query = "UPDATE subscriptions SET isDeleted = 1, updatedAt = ? WHERE id = ?";
+        return _query;
+      }
+    };
     this.__preparedStmtOfDeleteById = new SharedSQLiteStatement(__db) {
       @Override
       @NonNull
@@ -84,7 +95,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT INTO `subscriptions` (`id`,`serviceName`,`amount`,`billingCycle`,`nextBillingTimestamp`,`reminderDaysBefore`,`cardId`,`customIntervalDays`) VALUES (nullif(?, 0),?,?,?,?,?,?,?)";
+        return "INSERT INTO `subscriptions` (`id`,`serviceName`,`amount`,`billingCycle`,`nextBillingTimestamp`,`reminderDaysBefore`,`cardId`,`customIntervalDays`,`updatedAt`,`isDeleted`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -111,12 +122,15 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
         } else {
           statement.bindLong(8, entity.getCustomIntervalDays());
         }
+        statement.bindLong(9, entity.getUpdatedAt());
+        final int _tmp_1 = entity.isDeleted() ? 1 : 0;
+        statement.bindLong(10, _tmp_1);
       }
     }, new EntityDeletionOrUpdateAdapter<SubscriptionEntity>(__db) {
       @Override
       @NonNull
       protected String createQuery() {
-        return "UPDATE `subscriptions` SET `id` = ?,`serviceName` = ?,`amount` = ?,`billingCycle` = ?,`nextBillingTimestamp` = ?,`reminderDaysBefore` = ?,`cardId` = ?,`customIntervalDays` = ? WHERE `id` = ?";
+        return "UPDATE `subscriptions` SET `id` = ?,`serviceName` = ?,`amount` = ?,`billingCycle` = ?,`nextBillingTimestamp` = ?,`reminderDaysBefore` = ?,`cardId` = ?,`customIntervalDays` = ?,`updatedAt` = ?,`isDeleted` = ? WHERE `id` = ?";
       }
 
       @Override
@@ -143,7 +157,10 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
         } else {
           statement.bindLong(8, entity.getCustomIntervalDays());
         }
-        statement.bindLong(9, entity.getId());
+        statement.bindLong(9, entity.getUpdatedAt());
+        final int _tmp_1 = entity.isDeleted() ? 1 : 0;
+        statement.bindLong(10, _tmp_1);
+        statement.bindLong(11, entity.getId());
       }
     });
   }
@@ -162,6 +179,34 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           return Unit.INSTANCE;
         } finally {
           __db.endTransaction();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Object softDeleteById(final long subscriptionId, final long updatedAt,
+      final Continuation<? super Unit> $completion) {
+    return CoroutinesRoom.execute(__db, true, new Callable<Unit>() {
+      @Override
+      @NonNull
+      public Unit call() throws Exception {
+        final SupportSQLiteStatement _stmt = __preparedStmtOfSoftDeleteById.acquire();
+        int _argIndex = 1;
+        _stmt.bindLong(_argIndex, updatedAt);
+        _argIndex = 2;
+        _stmt.bindLong(_argIndex, subscriptionId);
+        try {
+          __db.beginTransaction();
+          try {
+            _stmt.executeUpdateDelete();
+            __db.setTransactionSuccessful();
+            return Unit.INSTANCE;
+          } finally {
+            __db.endTransaction();
+          }
+        } finally {
+          __preparedStmtOfSoftDeleteById.release(_stmt);
         }
       }
     }, $completion);
@@ -236,10 +281,11 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
   }
 
   @Override
-  public Flow<List<SubscriptionEntity>> observeAllSubscriptions() {
-    final String _sql = "SELECT * FROM subscriptions ORDER BY nextBillingTimestamp ASC";
+  public Object getAllForSync(final Continuation<? super List<SubscriptionEntity>> $completion) {
+    final String _sql = "SELECT * FROM subscriptions";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
-    return CoroutinesRoom.createFlow(__db, false, new String[] {"subscriptions"}, new Callable<List<SubscriptionEntity>>() {
+    final CancellationSignal _cancellationSignal = DBUtil.createCancellationSignal();
+    return CoroutinesRoom.execute(__db, false, _cancellationSignal, new Callable<List<SubscriptionEntity>>() {
       @Override
       @NonNull
       public List<SubscriptionEntity> call() throws Exception {
@@ -253,6 +299,8 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final List<SubscriptionEntity> _result = new ArrayList<SubscriptionEntity>(_cursor.getCount());
           while (_cursor.moveToNext()) {
             final SubscriptionEntity _item;
@@ -291,7 +339,169 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCustomIntervalDays = _cursor.getInt(_cursorIndexOfCustomIntervalDays);
             }
-            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp_2;
+            _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp_2 != 0;
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
+            _result.add(_item);
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+          _statement.release();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Object getById(final long subscriptionId,
+      final Continuation<? super SubscriptionEntity> $completion) {
+    final String _sql = "SELECT * FROM subscriptions WHERE id = ? LIMIT 1";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
+    int _argIndex = 1;
+    _statement.bindLong(_argIndex, subscriptionId);
+    final CancellationSignal _cancellationSignal = DBUtil.createCancellationSignal();
+    return CoroutinesRoom.execute(__db, false, _cancellationSignal, new Callable<SubscriptionEntity>() {
+      @Override
+      @Nullable
+      public SubscriptionEntity call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfServiceName = CursorUtil.getColumnIndexOrThrow(_cursor, "serviceName");
+          final int _cursorIndexOfAmount = CursorUtil.getColumnIndexOrThrow(_cursor, "amount");
+          final int _cursorIndexOfBillingCycle = CursorUtil.getColumnIndexOrThrow(_cursor, "billingCycle");
+          final int _cursorIndexOfNextBillingTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "nextBillingTimestamp");
+          final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
+          final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final SubscriptionEntity _result;
+          if (_cursor.moveToFirst()) {
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpServiceName;
+            _tmpServiceName = _cursor.getString(_cursorIndexOfServiceName);
+            final double _tmpAmount;
+            _tmpAmount = _cursor.getDouble(_cursorIndexOfAmount);
+            final BillingCycle _tmpBillingCycle;
+            final String _tmp;
+            if (_cursor.isNull(_cursorIndexOfBillingCycle)) {
+              _tmp = null;
+            } else {
+              _tmp = _cursor.getString(_cursorIndexOfBillingCycle);
+            }
+            final BillingCycle _tmp_1 = __billingCycleConverter.toBillingCycle(_tmp);
+            if (_tmp_1 == null) {
+              throw new IllegalStateException("Expected NON-NULL 'com.karta.budget.domain.model.BillingCycle', but it was NULL.");
+            } else {
+              _tmpBillingCycle = _tmp_1;
+            }
+            final long _tmpNextBillingTimestamp;
+            _tmpNextBillingTimestamp = _cursor.getLong(_cursorIndexOfNextBillingTimestamp);
+            final int _tmpReminderDaysBefore;
+            _tmpReminderDaysBefore = _cursor.getInt(_cursorIndexOfReminderDaysBefore);
+            final Long _tmpCardId;
+            if (_cursor.isNull(_cursorIndexOfCardId)) {
+              _tmpCardId = null;
+            } else {
+              _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
+            }
+            final Integer _tmpCustomIntervalDays;
+            if (_cursor.isNull(_cursorIndexOfCustomIntervalDays)) {
+              _tmpCustomIntervalDays = null;
+            } else {
+              _tmpCustomIntervalDays = _cursor.getInt(_cursorIndexOfCustomIntervalDays);
+            }
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp_2;
+            _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp_2 != 0;
+            _result = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
+          } else {
+            _result = null;
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+          _statement.release();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Flow<List<SubscriptionEntity>> observeAllSubscriptions() {
+    final String _sql = "SELECT * FROM subscriptions WHERE isDeleted = 0 ORDER BY nextBillingTimestamp ASC";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
+    return CoroutinesRoom.createFlow(__db, false, new String[] {"subscriptions"}, new Callable<List<SubscriptionEntity>>() {
+      @Override
+      @NonNull
+      public List<SubscriptionEntity> call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfServiceName = CursorUtil.getColumnIndexOrThrow(_cursor, "serviceName");
+          final int _cursorIndexOfAmount = CursorUtil.getColumnIndexOrThrow(_cursor, "amount");
+          final int _cursorIndexOfBillingCycle = CursorUtil.getColumnIndexOrThrow(_cursor, "billingCycle");
+          final int _cursorIndexOfNextBillingTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "nextBillingTimestamp");
+          final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
+          final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final List<SubscriptionEntity> _result = new ArrayList<SubscriptionEntity>(_cursor.getCount());
+          while (_cursor.moveToNext()) {
+            final SubscriptionEntity _item;
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpServiceName;
+            _tmpServiceName = _cursor.getString(_cursorIndexOfServiceName);
+            final double _tmpAmount;
+            _tmpAmount = _cursor.getDouble(_cursorIndexOfAmount);
+            final BillingCycle _tmpBillingCycle;
+            final String _tmp;
+            if (_cursor.isNull(_cursorIndexOfBillingCycle)) {
+              _tmp = null;
+            } else {
+              _tmp = _cursor.getString(_cursorIndexOfBillingCycle);
+            }
+            final BillingCycle _tmp_1 = __billingCycleConverter.toBillingCycle(_tmp);
+            if (_tmp_1 == null) {
+              throw new IllegalStateException("Expected NON-NULL 'com.karta.budget.domain.model.BillingCycle', but it was NULL.");
+            } else {
+              _tmpBillingCycle = _tmp_1;
+            }
+            final long _tmpNextBillingTimestamp;
+            _tmpNextBillingTimestamp = _cursor.getLong(_cursorIndexOfNextBillingTimestamp);
+            final int _tmpReminderDaysBefore;
+            _tmpReminderDaysBefore = _cursor.getInt(_cursorIndexOfReminderDaysBefore);
+            final Long _tmpCardId;
+            if (_cursor.isNull(_cursorIndexOfCardId)) {
+              _tmpCardId = null;
+            } else {
+              _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
+            }
+            final Integer _tmpCustomIntervalDays;
+            if (_cursor.isNull(_cursorIndexOfCustomIntervalDays)) {
+              _tmpCustomIntervalDays = null;
+            } else {
+              _tmpCustomIntervalDays = _cursor.getInt(_cursorIndexOfCustomIntervalDays);
+            }
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp_2;
+            _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp_2 != 0;
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -311,7 +521,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
   public Flow<List<SubscriptionEntity>> observeSubscriptionsForCard(final long cardId) {
     final String _sql = "\n"
             + "        SELECT * FROM subscriptions\n"
-            + "        WHERE cardId = ?\n"
+            + "        WHERE isDeleted = 0 AND cardId = ?\n"
             + "        ORDER BY nextBillingTimestamp ASC\n"
             + "        ";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
@@ -331,6 +541,8 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final List<SubscriptionEntity> _result = new ArrayList<SubscriptionEntity>(_cursor.getCount());
           while (_cursor.moveToNext()) {
             final SubscriptionEntity _item;
@@ -369,7 +581,13 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCustomIntervalDays = _cursor.getInt(_cursorIndexOfCustomIntervalDays);
             }
-            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp_2;
+            _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp_2 != 0;
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -389,7 +607,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
   public Flow<List<SubscriptionEntity>> observeUpcomingSubscriptions(final long untilTimestamp) {
     final String _sql = "\n"
             + "        SELECT * FROM subscriptions\n"
-            + "        WHERE nextBillingTimestamp <= ?\n"
+            + "        WHERE isDeleted = 0 AND nextBillingTimestamp <= ?\n"
             + "        ORDER BY nextBillingTimestamp ASC\n"
             + "        ";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
@@ -409,6 +627,8 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final List<SubscriptionEntity> _result = new ArrayList<SubscriptionEntity>(_cursor.getCount());
           while (_cursor.moveToNext()) {
             final SubscriptionEntity _item;
@@ -447,7 +667,13 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCustomIntervalDays = _cursor.getInt(_cursorIndexOfCustomIntervalDays);
             }
-            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp_2;
+            _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp_2 != 0;
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -468,7 +694,8 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
       final Continuation<? super List<SubscriptionEntity>> $completion) {
     final String _sql = "\n"
             + "        SELECT * FROM subscriptions\n"
-            + "        WHERE (nextBillingTimestamp - (reminderDaysBefore * 86400000)) <= ?\n"
+            + "        WHERE isDeleted = 0\n"
+            + "            AND (nextBillingTimestamp - (reminderDaysBefore * 86400000)) <= ?\n"
             + "            AND nextBillingTimestamp >= ?\n"
             + "        ORDER BY nextBillingTimestamp ASC\n"
             + "        ";
@@ -492,6 +719,8 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final List<SubscriptionEntity> _result = new ArrayList<SubscriptionEntity>(_cursor.getCount());
           while (_cursor.moveToNext()) {
             final SubscriptionEntity _item;
@@ -530,7 +759,13 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCustomIntervalDays = _cursor.getInt(_cursorIndexOfCustomIntervalDays);
             }
-            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp_2;
+            _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp_2 != 0;
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;

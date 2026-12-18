@@ -34,5 +34,7 @@ data class SubscriptionEntity(
     val nextBillingTimestamp: Long,
     val reminderDaysBefore: Int,
     val cardId: Long? = null,
-    val customIntervalDays: Int? = null
+    val customIntervalDays: Int? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
 )

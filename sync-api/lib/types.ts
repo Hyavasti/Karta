@@ -5,6 +5,8 @@ export interface CardPayload {
   spendingLimit: number;
   accentHex: string;
   expirationDate: string;
+  updatedAt: number;
+  isDeleted: boolean;
 }
 
 export interface ExpensePayload {
@@ -15,6 +17,8 @@ export interface ExpensePayload {
   timestamp: number;
   cardId: number | null;
   customCategoryLabel: string | null;
+  updatedAt: number;
+  isDeleted: boolean;
 }
 
 export interface CashEntryPayload {
@@ -22,6 +26,8 @@ export interface CashEntryPayload {
   amount: number;
   source: string | null;
   timestamp: number;
+  updatedAt: number;
+  isDeleted: boolean;
 }
 
 export interface SubscriptionPayload {
@@ -33,4 +39,6 @@ export interface SubscriptionPayload {
   reminderDaysBefore: number;
   cardId: number | null;
   customIntervalDays: number | null;
+  updatedAt: number;
+  isDeleted: boolean;
 }

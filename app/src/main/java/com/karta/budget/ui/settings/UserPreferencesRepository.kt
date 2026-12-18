@@ -3,6 +3,7 @@ package com.karta.budget.ui.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -19,12 +20,18 @@ data class UserPreferences(
     val accentColor: AppAccentColor = AppAccentColor.MONOCHROME,
     val currency: AppCurrency = AppCurrency.PHP,
     val username: String = "",
+    val displayName: String = "",
     val neonSyncId: String = "",
-    val syncPin: String = "",
-    val lastSyncedTimestamp: Long? = null
+    val sessionToken: String = "",
+    val lastSyncedTimestamp: Long? = null,
+    val lastPulledAt: Long = 0L,
+    val hasPendingSync: Boolean = false
 ) {
     val isSignedIn: Boolean
-        get() = neonSyncId.isNotBlank() && username.isNotBlank()
+        get() = sessionToken.isNotBlank() && neonSyncId.isNotBlank() && username.isNotBlank()
+
+    val effectiveDisplayName: String
+        get() = displayName.ifBlank { username }
 }
 
 class UserPreferencesRepository(
@@ -48,9 +55,12 @@ class UserPreferencesRepository(
             accentColor = accentColor,
             currency = currency,
             username = prefs[KEY_USERNAME].orEmpty(),
+            displayName = prefs[KEY_DISPLAY_NAME].orEmpty(),
             neonSyncId = prefs[KEY_NEON_SYNC_ID].orEmpty(),
-            syncPin = prefs[KEY_SYNC_PIN].orEmpty(),
-            lastSyncedTimestamp = prefs[KEY_LAST_SYNCED_TIMESTAMP]
+            sessionToken = prefs[KEY_SESSION_TOKEN].orEmpty(),
+            lastSyncedTimestamp = prefs[KEY_LAST_SYNCED_TIMESTAMP],
+            lastPulledAt = prefs[KEY_LAST_PULLED_AT] ?: 0L,
+            hasPendingSync = prefs[KEY_HAS_PENDING_SYNC] ?: false
         )
     }
 
@@ -72,30 +82,26 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun updateProfile(username: String, neonSyncId: String) {
+    suspend fun updateDisplayName(displayName: String) {
         context.kartaPreferencesStore.edit { prefs ->
-            val previousUsername = prefs[KEY_USERNAME].orEmpty()
-            val trimmedUsername = username.trim()
-            prefs[KEY_USERNAME] = trimmedUsername
-            if (neonSyncId.isNotBlank()) {
-                prefs[KEY_NEON_SYNC_ID] = neonSyncId.trim()
-            } else if (!previousUsername.equals(trimmedUsername, ignoreCase = true)) {
-                prefs.remove(KEY_NEON_SYNC_ID)
-            }
+            prefs[KEY_DISPLAY_NAME] = displayName.trim()
         }
     }
 
-    suspend fun updateCloudSyncPin(syncPin: String) {
-        context.kartaPreferencesStore.edit { prefs ->
-            prefs[KEY_SYNC_PIN] = syncPin.trim()
-        }
-    }
-
-    suspend fun saveAuthSession(accountId: String, username: String, syncPin: String) {
+    suspend fun saveAuthSession(
+        accountId: String,
+        username: String,
+        sessionToken: String
+    ) {
         context.kartaPreferencesStore.edit { prefs ->
             prefs[KEY_NEON_SYNC_ID] = accountId
-            prefs[KEY_USERNAME] = username.trim()
-            prefs[KEY_SYNC_PIN] = syncPin.trim()
+            prefs[KEY_USERNAME] = username.trim().lowercase()
+            if (prefs[KEY_DISPLAY_NAME].isNullOrBlank()) {
+                prefs[KEY_DISPLAY_NAME] = username.trim()
+            }
+            prefs[KEY_SESSION_TOKEN] = sessionToken
+            prefs[KEY_LAST_PULLED_AT] = 0L
+            prefs[KEY_HAS_PENDING_SYNC] = false
         }
     }
 
@@ -103,15 +109,31 @@ class UserPreferencesRepository(
         context.kartaPreferencesStore.edit { prefs ->
             prefs.remove(KEY_NEON_SYNC_ID)
             prefs.remove(KEY_USERNAME)
-            prefs.remove(KEY_SYNC_PIN)
+            prefs.remove(KEY_DISPLAY_NAME)
+            prefs.remove(KEY_SESSION_TOKEN)
             prefs.remove(KEY_LAST_SYNCED_TIMESTAMP)
+            prefs.remove(KEY_LAST_PULLED_AT)
+            prefs.remove(KEY_HAS_PENDING_SYNC)
         }
     }
 
-    suspend fun updateSyncStatus(accountId: String, lastSyncedTimestamp: Long) {
+    suspend fun markPendingSync() {
         context.kartaPreferencesStore.edit { prefs ->
-            prefs[KEY_NEON_SYNC_ID] = accountId
-            prefs[KEY_LAST_SYNCED_TIMESTAMP] = lastSyncedTimestamp
+            prefs[KEY_HAS_PENDING_SYNC] = true
+        }
+    }
+
+    suspend fun markPushSucceeded(syncedAt: Long) {
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs[KEY_HAS_PENDING_SYNC] = false
+            prefs[KEY_LAST_SYNCED_TIMESTAMP] = syncedAt
+        }
+    }
+
+    suspend fun markPullSucceeded(pulledAt: Long) {
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs[KEY_LAST_PULLED_AT] = pulledAt
+            prefs[KEY_LAST_SYNCED_TIMESTAMP] = pulledAt
         }
     }
 
@@ -120,8 +142,11 @@ class UserPreferencesRepository(
         val KEY_ACCENT_COLOR = stringPreferencesKey("accent_color")
         val KEY_CURRENCY = stringPreferencesKey("currency")
         val KEY_USERNAME = stringPreferencesKey("username")
+        val KEY_DISPLAY_NAME = stringPreferencesKey("display_name")
         val KEY_NEON_SYNC_ID = stringPreferencesKey("neon_sync_id")
-        val KEY_SYNC_PIN = stringPreferencesKey("sync_pin")
+        val KEY_SESSION_TOKEN = stringPreferencesKey("session_token")
         val KEY_LAST_SYNCED_TIMESTAMP = longPreferencesKey("last_synced_timestamp")
+        val KEY_LAST_PULLED_AT = longPreferencesKey("last_pulled_at")
+        val KEY_HAS_PENDING_SYNC = booleanPreferencesKey("has_pending_sync")
     }
 }

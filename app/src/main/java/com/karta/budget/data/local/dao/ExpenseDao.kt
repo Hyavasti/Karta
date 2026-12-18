@@ -21,13 +21,22 @@ interface ExpenseDao {
     @Delete
     suspend fun delete(expense: ExpenseEntity)
 
+    @Query("UPDATE expenses SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :expenseId")
+    suspend fun softDeleteById(expenseId: Long, updatedAt: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM expenses WHERE id = :expenseId")
     suspend fun deleteById(expenseId: Long)
 
     @Query("DELETE FROM expenses")
     suspend fun deleteAll()
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE timestamp >= :startTimestamp")
+    @Query("SELECT * FROM expenses")
+    suspend fun getAllForSync(): List<ExpenseEntity>
+
+    @Query("SELECT * FROM expenses WHERE id = :expenseId LIMIT 1")
+    suspend fun getById(expenseId: Long): ExpenseEntity?
+
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND timestamp >= :startTimestamp")
     fun observeTotalAmountSince(startTimestamp: Long): Flow<Double>
 
     @Query(
@@ -36,7 +45,7 @@ interface ExpenseDao {
             COALESCE(SUM(amount), 0.0) AS totalAmount,
             COUNT(*) AS transactionCount
         FROM expenses
-        WHERE timestamp >= :startTimestamp
+        WHERE isDeleted = 0 AND timestamp >= :startTimestamp
         GROUP BY category
         ORDER BY totalAmount DESC
         """
@@ -46,7 +55,8 @@ interface ExpenseDao {
     @Query(
         """
         SELECT * FROM expenses
-        WHERE timestamp >= :startTimestamp
+        WHERE isDeleted = 0
+            AND timestamp >= :startTimestamp
             AND (:category IS NULL OR category = :category)
             AND (:customLabel IS NULL OR customCategoryLabel = :customLabel)
         ORDER BY timestamp DESC
@@ -62,7 +72,8 @@ interface ExpenseDao {
         """
         SELECT DISTINCT TRIM(customCategoryLabel) AS label
         FROM expenses
-        WHERE category = 'OTHER'
+        WHERE isDeleted = 0
+            AND category = 'OTHER'
             AND customCategoryLabel IS NOT NULL
             AND TRIM(customCategoryLabel) != ''
         ORDER BY label ASC
@@ -73,19 +84,19 @@ interface ExpenseDao {
     @Query(
         """
         SELECT * FROM expenses
-        WHERE cardId = :cardId
+        WHERE isDeleted = 0 AND cardId = :cardId
         ORDER BY timestamp DESC
         """
     )
     fun observeExpensesForCard(cardId: Long): Flow<List<ExpenseEntity>>
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE cardId IS NULL")
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND cardId IS NULL")
     fun observeTotalCashExpenses(): Flow<Double>
 
     @Query(
         """
         SELECT * FROM expenses
-        WHERE cardId IS NULL
+        WHERE isDeleted = 0 AND cardId IS NULL
         ORDER BY timestamp DESC
         """
     )

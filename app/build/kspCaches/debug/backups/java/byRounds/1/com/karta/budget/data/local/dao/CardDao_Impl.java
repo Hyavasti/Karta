@@ -1,6 +1,7 @@
 package com.karta.budget.data.local.dao;
 
 import android.database.Cursor;
+import android.os.CancellationSignal;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.room.CoroutinesRoom;
@@ -38,6 +39,8 @@ public final class CardDao_Impl implements CardDao {
 
   private final EntityDeletionOrUpdateAdapter<CardEntity> __deletionAdapterOfCardEntity;
 
+  private final SharedSQLiteStatement __preparedStmtOfSoftDeleteById;
+
   private final SharedSQLiteStatement __preparedStmtOfDeleteById;
 
   private final SharedSQLiteStatement __preparedStmtOfDeleteAll;
@@ -57,6 +60,14 @@ public final class CardDao_Impl implements CardDao {
       protected void bind(@NonNull final SupportSQLiteStatement statement,
           @NonNull final CardEntity entity) {
         statement.bindLong(1, entity.getId());
+      }
+    };
+    this.__preparedStmtOfSoftDeleteById = new SharedSQLiteStatement(__db) {
+      @Override
+      @NonNull
+      public String createQuery() {
+        final String _query = "UPDATE cards SET isDeleted = 1, updatedAt = ? WHERE id = ?";
+        return _query;
       }
     };
     this.__preparedStmtOfDeleteById = new SharedSQLiteStatement(__db) {
@@ -79,7 +90,7 @@ public final class CardDao_Impl implements CardDao {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT INTO `cards` (`id`,`cardName`,`lastFourDigits`,`spendingLimit`,`accentHex`,`expirationDate`) VALUES (nullif(?, 0),?,?,?,?,?)";
+        return "INSERT INTO `cards` (`id`,`cardName`,`lastFourDigits`,`spendingLimit`,`accentHex`,`expirationDate`,`updatedAt`,`isDeleted`) VALUES (nullif(?, 0),?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -91,12 +102,15 @@ public final class CardDao_Impl implements CardDao {
         statement.bindDouble(4, entity.getSpendingLimit());
         statement.bindString(5, entity.getAccentHex());
         statement.bindString(6, entity.getExpirationDate());
+        statement.bindLong(7, entity.getUpdatedAt());
+        final int _tmp = entity.isDeleted() ? 1 : 0;
+        statement.bindLong(8, _tmp);
       }
     }, new EntityDeletionOrUpdateAdapter<CardEntity>(__db) {
       @Override
       @NonNull
       protected String createQuery() {
-        return "UPDATE `cards` SET `id` = ?,`cardName` = ?,`lastFourDigits` = ?,`spendingLimit` = ?,`accentHex` = ?,`expirationDate` = ? WHERE `id` = ?";
+        return "UPDATE `cards` SET `id` = ?,`cardName` = ?,`lastFourDigits` = ?,`spendingLimit` = ?,`accentHex` = ?,`expirationDate` = ?,`updatedAt` = ?,`isDeleted` = ? WHERE `id` = ?";
       }
 
       @Override
@@ -108,7 +122,10 @@ public final class CardDao_Impl implements CardDao {
         statement.bindDouble(4, entity.getSpendingLimit());
         statement.bindString(5, entity.getAccentHex());
         statement.bindString(6, entity.getExpirationDate());
-        statement.bindLong(7, entity.getId());
+        statement.bindLong(7, entity.getUpdatedAt());
+        final int _tmp = entity.isDeleted() ? 1 : 0;
+        statement.bindLong(8, _tmp);
+        statement.bindLong(9, entity.getId());
       }
     });
   }
@@ -126,6 +143,34 @@ public final class CardDao_Impl implements CardDao {
           return Unit.INSTANCE;
         } finally {
           __db.endTransaction();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Object softDeleteById(final long cardId, final long updatedAt,
+      final Continuation<? super Unit> $completion) {
+    return CoroutinesRoom.execute(__db, true, new Callable<Unit>() {
+      @Override
+      @NonNull
+      public Unit call() throws Exception {
+        final SupportSQLiteStatement _stmt = __preparedStmtOfSoftDeleteById.acquire();
+        int _argIndex = 1;
+        _stmt.bindLong(_argIndex, updatedAt);
+        _argIndex = 2;
+        _stmt.bindLong(_argIndex, cardId);
+        try {
+          __db.beginTransaction();
+          try {
+            _stmt.executeUpdateDelete();
+            __db.setTransactionSuccessful();
+            return Unit.INSTANCE;
+          } finally {
+            __db.endTransaction();
+          }
+        } finally {
+          __preparedStmtOfSoftDeleteById.release(_stmt);
         }
       }
     }, $completion);
@@ -198,10 +243,11 @@ public final class CardDao_Impl implements CardDao {
   }
 
   @Override
-  public Flow<List<CardEntity>> observeAllCards() {
-    final String _sql = "SELECT * FROM cards ORDER BY cardName ASC";
+  public Object getAllForSync(final Continuation<? super List<CardEntity>> $completion) {
+    final String _sql = "SELECT * FROM cards";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
-    return CoroutinesRoom.createFlow(__db, false, new String[] {"cards"}, new Callable<List<CardEntity>>() {
+    final CancellationSignal _cancellationSignal = DBUtil.createCancellationSignal();
+    return CoroutinesRoom.execute(__db, false, _cancellationSignal, new Callable<List<CardEntity>>() {
       @Override
       @NonNull
       public List<CardEntity> call() throws Exception {
@@ -213,6 +259,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final List<CardEntity> _result = new ArrayList<CardEntity>(_cursor.getCount());
           while (_cursor.moveToNext()) {
             final CardEntity _item;
@@ -228,7 +276,118 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
-            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp;
+            _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp != 0;
+            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
+            _result.add(_item);
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+          _statement.release();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Object getById(final long cardId, final Continuation<? super CardEntity> $completion) {
+    final String _sql = "SELECT * FROM cards WHERE id = ? LIMIT 1";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
+    int _argIndex = 1;
+    _statement.bindLong(_argIndex, cardId);
+    final CancellationSignal _cancellationSignal = DBUtil.createCancellationSignal();
+    return CoroutinesRoom.execute(__db, false, _cancellationSignal, new Callable<CardEntity>() {
+      @Override
+      @Nullable
+      public CardEntity call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfCardName = CursorUtil.getColumnIndexOrThrow(_cursor, "cardName");
+          final int _cursorIndexOfLastFourDigits = CursorUtil.getColumnIndexOrThrow(_cursor, "lastFourDigits");
+          final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
+          final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
+          final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final CardEntity _result;
+          if (_cursor.moveToFirst()) {
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpCardName;
+            _tmpCardName = _cursor.getString(_cursorIndexOfCardName);
+            final String _tmpLastFourDigits;
+            _tmpLastFourDigits = _cursor.getString(_cursorIndexOfLastFourDigits);
+            final double _tmpSpendingLimit;
+            _tmpSpendingLimit = _cursor.getDouble(_cursorIndexOfSpendingLimit);
+            final String _tmpAccentHex;
+            _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
+            final String _tmpExpirationDate;
+            _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp;
+            _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp != 0;
+            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
+          } else {
+            _result = null;
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+          _statement.release();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Flow<List<CardEntity>> observeAllCards() {
+    final String _sql = "SELECT * FROM cards WHERE isDeleted = 0 ORDER BY cardName ASC";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
+    return CoroutinesRoom.createFlow(__db, false, new String[] {"cards"}, new Callable<List<CardEntity>>() {
+      @Override
+      @NonNull
+      public List<CardEntity> call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfCardName = CursorUtil.getColumnIndexOrThrow(_cursor, "cardName");
+          final int _cursorIndexOfLastFourDigits = CursorUtil.getColumnIndexOrThrow(_cursor, "lastFourDigits");
+          final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
+          final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
+          final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final List<CardEntity> _result = new ArrayList<CardEntity>(_cursor.getCount());
+          while (_cursor.moveToNext()) {
+            final CardEntity _item;
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpCardName;
+            _tmpCardName = _cursor.getString(_cursorIndexOfCardName);
+            final String _tmpLastFourDigits;
+            _tmpLastFourDigits = _cursor.getString(_cursorIndexOfLastFourDigits);
+            final double _tmpSpendingLimit;
+            _tmpSpendingLimit = _cursor.getDouble(_cursorIndexOfSpendingLimit);
+            final String _tmpAccentHex;
+            _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
+            final String _tmpExpirationDate;
+            _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp;
+            _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp != 0;
+            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -246,7 +405,7 @@ public final class CardDao_Impl implements CardDao {
 
   @Override
   public Flow<CardEntity> observeCardById(final long cardId) {
-    final String _sql = "SELECT * FROM cards WHERE id = ?";
+    final String _sql = "SELECT * FROM cards WHERE id = ? AND isDeleted = 0";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
     int _argIndex = 1;
     _statement.bindLong(_argIndex, cardId);
@@ -262,6 +421,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final CardEntity _result;
           if (_cursor.moveToFirst()) {
             final long _tmpId;
@@ -276,7 +437,13 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
-            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp;
+            _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp != 0;
+            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
           } else {
             _result = null;
           }
@@ -297,11 +464,11 @@ public final class CardDao_Impl implements CardDao {
   public Flow<CardSummary> observeCardSummary(final long cardId) {
     final String _sql = "\n"
             + "        SELECT c.*,\n"
-            + "            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0) AS totalSpent,\n"
-            + "            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0)) AS remainingLimit,\n"
-            + "            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id) AS subscriptionCount\n"
+            + "            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id AND e.isDeleted = 0), 0.0) AS totalSpent,\n"
+            + "            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id AND e.isDeleted = 0), 0.0)) AS remainingLimit,\n"
+            + "            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id AND s.isDeleted = 0) AS subscriptionCount\n"
             + "        FROM cards c\n"
-            + "        WHERE c.id = ?\n"
+            + "        WHERE c.id = ? AND c.isDeleted = 0\n"
             + "        ";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
     int _argIndex = 1;
@@ -319,6 +486,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final int _cursorIndexOfTotalSpent = CursorUtil.getColumnIndexOrThrow(_cursor, "totalSpent");
           final int _cursorIndexOfRemainingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "remainingLimit");
           final int _cursorIndexOfSubscriptionCount = CursorUtil.getColumnIndexOrThrow(_cursor, "subscriptionCount");
@@ -343,7 +512,13 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
-            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp;
+            _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp != 0;
+            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
             _result = new CardSummary(_tmpCard,_tmpTotalSpent,_tmpRemainingLimit,_tmpSubscriptionCount);
           } else {
             _result = null;
@@ -365,10 +540,11 @@ public final class CardDao_Impl implements CardDao {
   public Flow<List<CardSummary>> observeAllCardSummaries() {
     final String _sql = "\n"
             + "        SELECT c.*,\n"
-            + "            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0) AS totalSpent,\n"
-            + "            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id), 0.0)) AS remainingLimit,\n"
-            + "            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id) AS subscriptionCount\n"
+            + "            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id AND e.isDeleted = 0), 0.0) AS totalSpent,\n"
+            + "            (c.spendingLimit - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.cardId = c.id AND e.isDeleted = 0), 0.0)) AS remainingLimit,\n"
+            + "            (SELECT COUNT(*) FROM subscriptions s WHERE s.cardId = c.id AND s.isDeleted = 0) AS subscriptionCount\n"
             + "        FROM cards c\n"
+            + "        WHERE c.isDeleted = 0\n"
             + "        ORDER BY c.cardName ASC\n"
             + "        ";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
@@ -385,6 +561,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final int _cursorIndexOfTotalSpent = CursorUtil.getColumnIndexOrThrow(_cursor, "totalSpent");
           final int _cursorIndexOfRemainingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "remainingLimit");
           final int _cursorIndexOfSubscriptionCount = CursorUtil.getColumnIndexOrThrow(_cursor, "subscriptionCount");
@@ -410,7 +588,13 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
-            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate);
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp;
+            _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp != 0;
+            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
             _item = new CardSummary(_tmpCard,_tmpTotalSpent,_tmpRemainingLimit,_tmpSubscriptionCount);
             _result.add(_item);
           }

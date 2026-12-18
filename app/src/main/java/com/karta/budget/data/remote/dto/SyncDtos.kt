@@ -8,7 +8,12 @@ data class AuthRequest(
 
 data class AuthResponse(
     val accountId: String,
-    val username: String
+    val username: String,
+    val sessionToken: String? = null
+)
+
+data class LogoutResponse(
+    val success: Boolean
 )
 
 data class CardSyncDto(
@@ -17,7 +22,9 @@ data class CardSyncDto(
     val lastFourDigits: String,
     val spendingLimit: Double,
     val accentHex: String,
-    val expirationDate: String
+    val expirationDate: String,
+    val updatedAt: Long,
+    val isDeleted: Boolean
 )
 
 data class ExpenseSyncDto(
@@ -27,14 +34,18 @@ data class ExpenseSyncDto(
     val category: String,
     val timestamp: Long,
     val cardId: Long?,
-    val customCategoryLabel: String?
+    val customCategoryLabel: String?,
+    val updatedAt: Long,
+    val isDeleted: Boolean
 )
 
 data class CashEntrySyncDto(
     val id: Long,
     val amount: Double,
     val source: String?,
-    val timestamp: Long
+    val timestamp: Long,
+    val updatedAt: Long,
+    val isDeleted: Boolean
 )
 
 data class SubscriptionSyncDto(
@@ -45,12 +56,12 @@ data class SubscriptionSyncDto(
     val nextBillingTimestamp: Long,
     val reminderDaysBefore: Int,
     val cardId: Long?,
-    val customIntervalDays: Int?
+    val customIntervalDays: Int?,
+    val updatedAt: Long,
+    val isDeleted: Boolean
 )
 
 data class SyncPushRequest(
-    val accountId: String,
-    val syncPin: String,
     val cards: List<CardSyncDto>,
     val expenses: List<ExpenseSyncDto>,
     val cashEntries: List<CashEntrySyncDto>,
@@ -70,8 +81,7 @@ data class SyncPushResponse(
 )
 
 data class SyncPullRequest(
-    val accountId: String,
-    val syncPin: String
+    val lastPulledAt: Long
 )
 
 data class SyncPullResponse(

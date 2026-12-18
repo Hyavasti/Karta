@@ -19,15 +19,24 @@ interface CashDao {
     @Delete
     suspend fun delete(entry: CashEntryEntity)
 
+    @Query("UPDATE cash_entries SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :entryId")
+    suspend fun softDeleteById(entryId: Long, updatedAt: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM cash_entries WHERE id = :entryId")
     suspend fun deleteById(entryId: Long)
 
     @Query("DELETE FROM cash_entries")
     suspend fun deleteAll()
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM cash_entries")
+    @Query("SELECT * FROM cash_entries")
+    suspend fun getAllForSync(): List<CashEntryEntity>
+
+    @Query("SELECT * FROM cash_entries WHERE id = :entryId LIMIT 1")
+    suspend fun getById(entryId: Long): CashEntryEntity?
+
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM cash_entries WHERE isDeleted = 0")
     fun observeTotalCashAdded(): Flow<Double>
 
-    @Query("SELECT * FROM cash_entries ORDER BY timestamp DESC")
+    @Query("SELECT * FROM cash_entries WHERE isDeleted = 0 ORDER BY timestamp DESC")
     fun observeAllEntries(): Flow<List<CashEntryEntity>>
 }

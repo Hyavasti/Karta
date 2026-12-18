@@ -2,7 +2,14 @@ import crypto from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { hashSyncPin, isValidSyncPin, verifyPinHash } from '../../lib/auth';
 import { getSql } from '../../lib/db';
+import {
+  checkAuthRateLimit,
+  clearAuthFailures,
+  getClientIp,
+  recordAuthFailure
+} from '../../lib/rateLimit';
 import { ensureSchema } from '../../lib/schema';
+import { createSession } from '../../lib/session';
 
 type AuthMode = 'signup' | 'login';
 
@@ -34,11 +41,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: 'Mode must be "signup" or "login"' });
     }
 
+    const normalizedUsername = rawUsername.trim().toLowerCase();
+    const clientIp = getClientIp(req);
+    const rateLimit = checkAuthRateLimit(clientIp, normalizedUsername);
+    if (!rateLimit.allowed) {
+      if (rateLimit.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(rateLimit.retryAfterSeconds));
+      }
+      return res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
+    }
+
     await ensureSchema();
 
-    const normalizedUsername = rawUsername.trim().toLowerCase();
     const sql = getSql();
-
     const existing = await sql`
       SELECT account_id, username, sync_pin_hash
       FROM karta_users
@@ -48,6 +63,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (mode === 'signup') {
       if (existing.length > 0) {
+        recordAuthFailure(clientIp, normalizedUsername);
         return res.status(409).json({ error: 'Username is already taken' });
       }
 
@@ -59,25 +75,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         VALUES (${accountId}, ${normalizedUsername}, ${pinHash})
       `;
 
+      clearAuthFailures(clientIp, normalizedUsername);
+      const sessionToken = await createSession(accountId);
+
       return res.status(201).json({
         accountId,
-        username: normalizedUsername
+        username: normalizedUsername,
+        sessionToken
       });
     }
 
     if (existing.length === 0) {
+      recordAuthFailure(clientIp, normalizedUsername);
       return res.status(404).json({ error: 'Account not found' });
     }
 
     const user = existing[0];
-    const valid = verifyPinHash(syncPin, user.sync_pin_hash as string);
-    if (!valid) {
+    const verification = verifyPinHash(syncPin, user.sync_pin_hash as string);
+    if (!verification.valid) {
+      recordAuthFailure(clientIp, normalizedUsername);
       return res.status(401).json({ error: 'Invalid PIN' });
     }
 
+    if (verification.needsRehash) {
+      const upgradedHash = hashSyncPin(syncPin);
+      await sql`
+        UPDATE karta_users
+        SET sync_pin_hash = ${upgradedHash}
+        WHERE account_id = ${user.account_id as string}
+      `;
+    }
+
+    clearAuthFailures(clientIp, normalizedUsername);
+    const sessionToken = await createSession(user.account_id as string);
+
     return res.status(200).json({
       accountId: user.account_id as string,
-      username: user.username as string
+      username: user.username as string,
+      sessionToken
     });
   } catch (error) {
     console.error('register-or-login failed:', error);

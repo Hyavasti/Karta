@@ -18,5 +18,7 @@ data class CashEntryEntity(
     val id: Long = 0L,
     val amount: Double,
     val source: String? = null,
-    val timestamp: Long
+    val timestamp: Long,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
 )

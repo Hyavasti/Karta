@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -16,8 +18,8 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Periodic background worker that backs up Karta's local Room snapshot to Neon
- * when network connectivity is available and cloud sync credentials are configured.
+ * Background worker that pushes Karta's local Room snapshot to the remote sync API
+ * when network connectivity is available and an active session exists.
  */
 class CloudSyncWorker(
     appContext: Context,
@@ -28,11 +30,12 @@ class CloudSyncWorker(
         val preferencesRepository = UserPreferencesRepository(applicationContext)
         val prefs = preferencesRepository.preferencesFlow.first()
 
-        if (prefs.username.isBlank() || !prefs.syncPin.matches(Regex("^\\d{4,6}$"))) {
+        if (!prefs.isSignedIn) {
             return Result.success()
         }
 
         val syncRepository = CloudSyncRepository(
+            context = applicationContext,
             database = AppDatabase.getInstance(applicationContext),
             preferencesRepository = preferencesRepository
         )
@@ -48,6 +51,7 @@ class CloudSyncWorker(
 
     companion object {
         private const val UNIQUE_SYNC_WORK = "karta_cloud_sync_periodic"
+        private const val ONE_TIME_SYNC_WORK = "karta_cloud_sync_one_time"
 
         fun ensurePeriodicSyncSchedule(context: Context) {
             val constraints = Constraints.Builder()
@@ -66,6 +70,28 @@ class CloudSyncWorker(
                 ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
+        }
+
+        fun enqueueOneTimeSync(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+
+            val request = OneTimeWorkRequestBuilder<CloudSyncWorker>()
+                .setConstraints(constraints)
+                .build()
+
+            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+                ONE_TIME_SYNC_WORK,
+                ExistingWorkPolicy.REPLACE,
+                request
+            )
+        }
+
+        fun cancelAllSyncWork(context: Context) {
+            val workManager = WorkManager.getInstance(context.applicationContext)
+            workManager.cancelUniqueWork(UNIQUE_SYNC_WORK)
+            workManager.cancelUniqueWork(ONE_TIME_SYNC_WORK)
         }
     }
 }
