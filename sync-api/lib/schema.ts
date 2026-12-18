@@ -97,21 +97,30 @@ export async function ensureSchema(): Promise<void> {
   `;
 
   // Upgrade existing tables created with TIMESTAMPTZ updated_at or missing is_deleted
-  for (const table of ['karta_cards', 'karta_expenses', 'karta_cash_entries', 'karta_subscriptions']) {
-    await sql`
-      DO $$
-      BEGIN
-        IF EXISTS (
-          SELECT 1 FROM information_schema.columns
-          WHERE table_name = ${table} AND column_name = 'updated_at' AND data_type <> 'bigint'
-        ) THEN
-          EXECUTE format(
-            'ALTER TABLE %I ALTER COLUMN updated_at DROP DEFAULT, ALTER COLUMN updated_at TYPE BIGINT USING (EXTRACT(EPOCH FROM updated_at) * 1000)::BIGINT, ALTER COLUMN updated_at SET DEFAULT 0',
-            ${table}
-          );
-        END IF;
-      END $$;
-    `;
+  const updatedAtCols = await sql`
+    SELECT table_name, data_type
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name IN ('karta_cards', 'karta_expenses', 'karta_cash_entries', 'karta_subscriptions')
+      AND column_name = 'updated_at'
+  `;
+
+  for (const row of updatedAtCols) {
+    if (row.data_type === 'bigint') continue;
+    switch (row.table_name) {
+      case 'karta_cards':
+        await sql`ALTER TABLE karta_cards ALTER COLUMN updated_at DROP DEFAULT, ALTER COLUMN updated_at TYPE BIGINT USING (EXTRACT(EPOCH FROM updated_at) * 1000)::BIGINT, ALTER COLUMN updated_at SET DEFAULT 0`;
+        break;
+      case 'karta_expenses':
+        await sql`ALTER TABLE karta_expenses ALTER COLUMN updated_at DROP DEFAULT, ALTER COLUMN updated_at TYPE BIGINT USING (EXTRACT(EPOCH FROM updated_at) * 1000)::BIGINT, ALTER COLUMN updated_at SET DEFAULT 0`;
+        break;
+      case 'karta_cash_entries':
+        await sql`ALTER TABLE karta_cash_entries ALTER COLUMN updated_at DROP DEFAULT, ALTER COLUMN updated_at TYPE BIGINT USING (EXTRACT(EPOCH FROM updated_at) * 1000)::BIGINT, ALTER COLUMN updated_at SET DEFAULT 0`;
+        break;
+      case 'karta_subscriptions':
+        await sql`ALTER TABLE karta_subscriptions ALTER COLUMN updated_at DROP DEFAULT, ALTER COLUMN updated_at TYPE BIGINT USING (EXTRACT(EPOCH FROM updated_at) * 1000)::BIGINT, ALTER COLUMN updated_at SET DEFAULT 0`;
+        break;
+    }
   }
 
   await sql`ALTER TABLE karta_cards ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE`;
