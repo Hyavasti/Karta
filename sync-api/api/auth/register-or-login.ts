@@ -45,10 +45,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const clientIp = getClientIp(req);
     const rateLimit = checkAuthRateLimit(clientIp, normalizedUsername);
     if (!rateLimit.allowed) {
-      if (rateLimit.retryAfterSeconds) {
-        res.setHeader('Retry-After', String(rateLimit.retryAfterSeconds));
-      }
-      return res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
+      const retryAfterSeconds = rateLimit.retryAfterSeconds ?? 60;
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      return res.status(429).json({
+        error: `Too many failed attempts. Try again in ${retryAfterSeconds}s.`,
+        retryAfterSeconds
+      });
     }
 
     await ensureSchema();

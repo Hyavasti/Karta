@@ -7,11 +7,20 @@ enum class AuthMode(val label: String, val apiValue: String) {
 
 data class AuthUiState(
     val mode: AuthMode = AuthMode.LOGIN,
+    val rememberedUsername: String = "",
     val username: String = "",
     val pin: String = "",
+    val confirmPin: String = "",
     val isPinVisible: Boolean = false,
+    val isConfirmPinVisible: Boolean = false,
+    val rememberMe: Boolean = true,
     val isLoading: Boolean = false,
     val usernameError: String? = null,
     val pinError: String? = null,
-    val errorMessage: String? = null
-)
+    val confirmPinError: String? = null,
+    val errorMessage: String? = null,
+    val remainingLockSeconds: Int = 0
+) {
+    val isQuickUnlock: Boolean
+        get() = rememberedUsername.isNotBlank() && mode == AuthMode.LOGIN
+}

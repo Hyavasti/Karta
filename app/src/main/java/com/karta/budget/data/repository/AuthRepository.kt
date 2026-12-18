@@ -15,6 +15,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import retrofit2.HttpException
 
+class RateLimitException(
+    val retryAfterSeconds: Int,
+    message: String
+) : IllegalStateException(message)
+
 /**
  * Coordinates user registration/login, session-token lifecycle, and safe sign-out cleanup.
  */
@@ -30,7 +35,8 @@ class AuthRepository(
     suspend fun authenticate(
         username: String,
         syncPin: String,
-        mode: AuthMode
+        mode: AuthMode,
+        rememberMe: Boolean
     ): Result<AuthResponse> = runCatching {
         val normalizedUsername = username.trim().lowercase()
         val trimmedPin = syncPin.trim()
@@ -51,6 +57,10 @@ class AuthRepository(
                 )
             )
         } catch (e: HttpException) {
+            if (e.code() == 429) {
+                val (msg, retryAfter) = parseRateLimitError(e)
+                throw RateLimitException(retryAfter, msg)
+            }
             throw IllegalStateException(parseHttpError(e) ?: "Authentication failed (${e.code()}).")
         }
 
@@ -62,7 +72,8 @@ class AuthRepository(
         preferencesRepository.saveAuthSession(
             accountId = authResponse.accountId,
             username = authResponse.username,
-            sessionToken = token
+            sessionToken = token,
+            rememberMe = rememberMe
         )
 
         val pullResult = cloudSyncRepository.restoreFromCloud()
@@ -100,4 +111,20 @@ class AuthRepository(
         val json = JsonParser.parseString(rawBody).asJsonObject
         json.get("error")?.asString?.takeIf { it.isNotBlank() }
     }.getOrNull()
+
+    private fun parseRateLimitError(exception: HttpException): Pair<String, Int> {
+        val headerSeconds = exception.response()?.headers()?.get("Retry-After")?.toIntOrNull()
+        val parsed = runCatching {
+            val rawBody = exception.response()?.errorBody()?.string() ?: return@runCatching null
+            val json = JsonParser.parseString(rawBody).asJsonObject
+            val msg = json.get("error")?.asString
+            val retry = json.get("retryAfterSeconds")?.asInt
+            msg to retry
+        }.getOrNull()
+
+        val retrySeconds = (parsed?.second ?: headerSeconds ?: 60).coerceAtLeast(1)
+        val message = parsed?.first?.takeIf { it.isNotBlank() }
+            ?: "Too many failed attempts. Try again in ${retrySeconds}s."
+        return message to retrySeconds
+    }
 }

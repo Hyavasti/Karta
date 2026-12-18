@@ -21,6 +21,8 @@ data class UserPreferences(
     val currency: AppCurrency = AppCurrency.PHP,
     val username: String = "",
     val displayName: String = "",
+    val rememberedUsername: String = "",
+    val rememberMe: Boolean = true,
     val neonSyncId: String = "",
     val sessionToken: String = "",
     val lastSyncedTimestamp: Long? = null,
@@ -56,6 +58,8 @@ class UserPreferencesRepository(
             currency = currency,
             username = prefs[KEY_USERNAME].orEmpty(),
             displayName = prefs[KEY_DISPLAY_NAME].orEmpty(),
+            rememberedUsername = prefs[KEY_REMEMBERED_USERNAME].orEmpty(),
+            rememberMe = prefs[KEY_REMEMBER_ME] ?: true,
             neonSyncId = prefs[KEY_NEON_SYNC_ID].orEmpty(),
             sessionToken = prefs[KEY_SESSION_TOKEN].orEmpty(),
             lastSyncedTimestamp = prefs[KEY_LAST_SYNCED_TIMESTAMP],
@@ -91,11 +95,15 @@ class UserPreferencesRepository(
     suspend fun saveAuthSession(
         accountId: String,
         username: String,
-        sessionToken: String
+        sessionToken: String,
+        rememberMe: Boolean
     ) {
+        val normalized = username.trim().lowercase()
         context.kartaPreferencesStore.edit { prefs ->
             prefs[KEY_NEON_SYNC_ID] = accountId
-            prefs[KEY_USERNAME] = username.trim().lowercase()
+            prefs[KEY_USERNAME] = normalized
+            prefs[KEY_REMEMBERED_USERNAME] = normalized
+            prefs[KEY_REMEMBER_ME] = rememberMe
             if (prefs[KEY_DISPLAY_NAME].isNullOrBlank()) {
                 prefs[KEY_DISPLAY_NAME] = username.trim()
             }
@@ -110,6 +118,8 @@ class UserPreferencesRepository(
             prefs.remove(KEY_NEON_SYNC_ID)
             prefs.remove(KEY_USERNAME)
             prefs.remove(KEY_DISPLAY_NAME)
+            prefs.remove(KEY_REMEMBERED_USERNAME)
+            prefs.remove(KEY_REMEMBER_ME)
             prefs.remove(KEY_SESSION_TOKEN)
             prefs.remove(KEY_LAST_SYNCED_TIMESTAMP)
             prefs.remove(KEY_LAST_PULLED_AT)
@@ -143,6 +153,8 @@ class UserPreferencesRepository(
         val KEY_CURRENCY = stringPreferencesKey("currency")
         val KEY_USERNAME = stringPreferencesKey("username")
         val KEY_DISPLAY_NAME = stringPreferencesKey("display_name")
+        val KEY_REMEMBERED_USERNAME = stringPreferencesKey("remembered_username")
+        val KEY_REMEMBER_ME = booleanPreferencesKey("remember_me")
         val KEY_NEON_SYNC_ID = stringPreferencesKey("neon_sync_id")
         val KEY_SESSION_TOKEN = stringPreferencesKey("session_token")
         val KEY_LAST_SYNCED_TIMESTAMP = longPreferencesKey("last_synced_timestamp")

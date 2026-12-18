@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.repository.AuthRepository
+import com.karta.budget.data.repository.RateLimitException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,19 +20,45 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    private val lockedUntilByUsername = mutableMapOf<String, Long>()
+    private var lockTickerJob: Job? = null
+
+    fun syncRememberedUsername(remembered: String) {
+        val normalized = remembered.trim().lowercase()
+        _uiState.update { state ->
+            val updated = state.copy(rememberedUsername = normalized)
+            val activeUser = activeUsernameFor(updated)
+            updated.copy(remainingLockSeconds = computeRemainingSeconds(activeUser))
+        }
+        ensureLockTickerIfNeeded()
+    }
+
     fun selectMode(mode: AuthMode) {
         if (_uiState.value.mode == mode || _uiState.value.isLoading) return
-        _uiState.value = AuthUiState(mode = mode)
+        val remembered = _uiState.value.rememberedUsername
+        _uiState.value = AuthUiState(
+            mode = mode,
+            rememberedUsername = remembered,
+            remainingLockSeconds = if (mode == AuthMode.LOGIN && remembered.isNotBlank()) {
+                computeRemainingSeconds(remembered)
+            } else {
+                0
+            }
+        )
+        ensureLockTickerIfNeeded()
     }
 
     fun onUsernameChange(value: String) {
+        val normalized = value.trim().lowercase()
         _uiState.update {
             it.copy(
                 username = value,
                 usernameError = null,
-                errorMessage = null
+                errorMessage = null,
+                remainingLockSeconds = computeRemainingSeconds(normalized)
             )
         }
+        ensureLockTickerIfNeeded()
     }
 
     fun onPinChange(value: String) {
@@ -43,16 +72,54 @@ class AuthViewModel(
         }
     }
 
+    fun onConfirmPinChange(value: String) {
+        val digitsOnly = value.filter { it.isDigit() }.take(6)
+        _uiState.update {
+            it.copy(
+                confirmPin = digitsOnly,
+                confirmPinError = null,
+                errorMessage = null
+            )
+        }
+    }
+
     fun togglePinVisibility() {
         _uiState.update { it.copy(isPinVisible = !it.isPinVisible) }
     }
 
-    fun submit() {
+    fun toggleConfirmPinVisibility() {
+        _uiState.update { it.copy(isConfirmPinVisible = !it.isConfirmPinVisible) }
+    }
+
+    fun onRememberMeChange(checked: Boolean) {
+        _uiState.update { it.copy(rememberMe = checked) }
+    }
+
+    fun switchToFullLogin() {
+        if (_uiState.value.isLoading) return
+        viewModelScope.launch {
+            authRepository.signOut()
+            _uiState.value = AuthUiState(mode = AuthMode.LOGIN)
+        }
+    }
+
+    fun resetToLogin() {
+        _uiState.value = AuthUiState(mode = AuthMode.LOGIN)
+    }
+
+    fun submit(onAuthenticated: () -> Unit) {
         val current = _uiState.value
         if (current.isLoading) return
 
-        val normalizedUsername = current.username.trim().lowercase()
-        val usernameErr = if (normalizedUsername.length < 2) {
+        val targetUsername = activeUsernameFor(current)
+        val remaining = computeRemainingSeconds(targetUsername)
+        if (remaining > 0) {
+            _uiState.update { it.copy(remainingLockSeconds = remaining) }
+            ensureLockTickerIfNeeded()
+            return
+        }
+
+        val usernameErr = if (!current.isQuickUnlock && targetUsername.length < 2) {
             "Enter a username (at least 2 characters)"
         } else {
             null
@@ -62,12 +129,18 @@ class AuthViewModel(
         } else {
             null
         }
+        val confirmPinErr = if (current.mode == AuthMode.SIGN_UP && current.confirmPin != current.pin) {
+            "PINs do not match"
+        } else {
+            null
+        }
 
-        if (usernameErr != null || pinErr != null) {
+        if (usernameErr != null || pinErr != null || confirmPinErr != null) {
             _uiState.update {
                 it.copy(
                     usernameError = usernameErr,
                     pinError = pinErr,
+                    confirmPinError = confirmPinErr,
                     errorMessage = null
                 )
             }
@@ -80,15 +153,31 @@ class AuthViewModel(
                     isLoading = true,
                     usernameError = null,
                     pinError = null,
+                    confirmPinError = null,
                     errorMessage = null
                 )
             }
             val result = authRepository.authenticate(
-                username = normalizedUsername,
+                username = targetUsername,
                 syncPin = current.pin,
-                mode = current.mode
+                mode = current.mode,
+                rememberMe = if (current.isQuickUnlock) true else current.rememberMe
             )
             result.onFailure { error ->
+                if (error is RateLimitException) {
+                    val unlockAt = System.currentTimeMillis() + (error.retryAfterSeconds * 1000L)
+                    lockedUntilByUsername[targetUsername] = unlockAt
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            remainingLockSeconds = computeRemainingSeconds(activeUsernameFor(it)),
+                            errorMessage = null
+                        )
+                    }
+                    ensureLockTickerIfNeeded()
+                    return@onFailure
+                }
+
                 val message = error.message ?: "Unable to connect. Please try again."
                 val isCredentialError = current.mode == AuthMode.LOGIN && (
                     message.contains("account not found", ignoreCase = true) ||
@@ -102,17 +191,56 @@ class AuthViewModel(
                     it.copy(
                         isLoading = false,
                         usernameError = when {
-                            isCredentialError -> "Invalid username or PIN"
+                            isCredentialError && !it.isQuickUnlock -> "Invalid username or PIN"
                             isUsernameTaken -> message
                             else -> null
                         },
-                        pinError = if (isCredentialError) "Invalid username or PIN" else null,
+                        pinError = when {
+                            isCredentialError && it.isQuickUnlock -> "Invalid PIN"
+                            isCredentialError -> "Invalid username or PIN"
+                            else -> null
+                        },
                         errorMessage = if (!isCredentialError && !isUsernameTaken) message else null
                     )
                 }
             }
             result.onSuccess {
-                _uiState.update { it.copy(isLoading = false) }
+                lockedUntilByUsername.remove(targetUsername)
+                _uiState.value = AuthUiState(mode = AuthMode.LOGIN)
+                onAuthenticated()
+            }
+        }
+    }
+
+    private fun activeUsernameFor(state: AuthUiState): String =
+        if (state.isQuickUnlock) state.rememberedUsername else state.username.trim().lowercase()
+
+    private fun computeRemainingSeconds(normalizedUsername: String): Int {
+        if (normalizedUsername.isBlank()) return 0
+        val unlockAt = lockedUntilByUsername[normalizedUsername] ?: return 0
+        val diffMillis = unlockAt - System.currentTimeMillis()
+        if (diffMillis <= 0L) {
+            lockedUntilByUsername.remove(normalizedUsername)
+            return 0
+        }
+        return ((diffMillis + 999L) / 1000L).toInt()
+    }
+
+    private fun ensureLockTickerIfNeeded() {
+        val currentRemaining = _uiState.value.remainingLockSeconds
+        if (currentRemaining <= 0) {
+            lockTickerJob?.cancel()
+            lockTickerJob = null
+            return
+        }
+        if (lockTickerJob?.isActive == true) return
+        lockTickerJob = viewModelScope.launch {
+            while (true) {
+                delay(1_000L)
+                val active = activeUsernameFor(_uiState.value)
+                val next = computeRemainingSeconds(active)
+                _uiState.update { it.copy(remainingLockSeconds = next) }
+                if (next <= 0) break
             }
         }
     }

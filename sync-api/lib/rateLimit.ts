@@ -5,8 +5,8 @@ interface Bucket {
   resetAt: number;
 }
 
-const WINDOW_MS = 15 * 60 * 1000;
-const MAX_IP_FAILURES = 15;
+const WINDOW_MS = 60 * 1000;
+const MAX_IP_FAILURES = 30;
 const MAX_USER_FAILURES = 5;
 
 const ipBuckets = new Map<string, Bucket>();

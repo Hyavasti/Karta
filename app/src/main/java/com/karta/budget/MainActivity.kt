@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -96,15 +99,27 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             } else {
+                var isUnlockedForSession by remember { mutableStateOf(false) }
+                val authViewModel: AuthViewModel = viewModel(
+                    factory = AuthViewModel.provideFactory(authRepository)
+                )
+
+                LaunchedEffect(prefs.isSignedIn, prefs.rememberedUsername) {
+                    authViewModel.syncRememberedUsername(prefs.rememberedUsername)
+                    if (!prefs.isSignedIn) {
+                        isUnlockedForSession = false
+                        authViewModel.resetToLogin()
+                    }
+                }
+
+                val canEnterApp = prefs.isSignedIn && (prefs.rememberMe || isUnlockedForSession)
+
                 KartaTheme(
                     themeMode = prefs.themeMode,
                     accentColor = prefs.accentColor,
                     currency = prefs.currency
                 ) {
-                    if (!prefs.isSignedIn) {
-                        val authViewModel: AuthViewModel = viewModel(
-                            factory = AuthViewModel.provideFactory(authRepository)
-                        )
+                    if (!canEnterApp) {
                         val authState by authViewModel.uiState.collectAsStateWithLifecycle()
 
                         AuthScreen(
@@ -112,8 +127,16 @@ class MainActivity : ComponentActivity() {
                             onModeSelected = authViewModel::selectMode,
                             onUsernameChange = authViewModel::onUsernameChange,
                             onPinChange = authViewModel::onPinChange,
+                            onConfirmPinChange = authViewModel::onConfirmPinChange,
                             onTogglePinVisibility = authViewModel::togglePinVisibility,
-                            onSubmit = authViewModel::submit
+                            onToggleConfirmPinVisibility = authViewModel::toggleConfirmPinVisibility,
+                            onRememberMeChange = authViewModel::onRememberMeChange,
+                            onSwitchAccount = authViewModel::switchToFullLogin,
+                            onSubmit = {
+                                authViewModel.submit(
+                                    onAuthenticated = { isUnlockedForSession = true }
+                                )
+                            }
                         )
                     } else {
                         KartaNavHost(

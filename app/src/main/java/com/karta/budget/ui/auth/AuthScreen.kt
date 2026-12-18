@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -75,11 +79,17 @@ fun AuthScreen(
     onModeSelected: (AuthMode) -> Unit,
     onUsernameChange: (String) -> Unit,
     onPinChange: (String) -> Unit,
+    onConfirmPinChange: (String) -> Unit,
     onTogglePinVisibility: () -> Unit,
+    onToggleConfirmPinVisibility: () -> Unit,
+    onRememberMeChange: (Boolean) -> Unit,
+    onSwitchAccount: () -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    val isSubmitEnabled = !state.isLoading && state.remainingLockSeconds == 0
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
@@ -88,8 +98,7 @@ fun AuthScreen(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
@@ -98,7 +107,6 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Top Brand Header
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -117,41 +125,46 @@ fun AuthScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Karta",
+                        text = if (state.isQuickUnlock) "Welcome back" else "Karta",
                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Smart card limits, cash & expense control",
+                        text = if (state.isQuickUnlock) {
+                            "@${state.rememberedUsername}"
+                        } else {
+                            "Smart card limits, cash & expense control"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AuthFeatureHighlights.forEach { feature ->
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Text(
-                                text = feature,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+                if (!state.isQuickUnlock) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AuthFeatureHighlights.forEach { feature ->
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Text(
+                                    text = feature,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Form Card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -164,94 +177,102 @@ fun AuthScreen(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    if (!state.isQuickUnlock) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            AuthMode.entries.forEach { mode ->
-                                val isSelected = mode == state.mode
-                                val pillColor by animateColorAsState(
-                                    targetValue = if (isSelected) KartaEmerald else Color.Transparent,
-                                    animationSpec = tween(durationMillis = 180),
-                                    label = "auth_mode_pill"
-                                )
-                                val textColor by animateColorAsState(
-                                    targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    animationSpec = tween(durationMillis = 180),
-                                    label = "auth_mode_text"
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AuthMode.entries.forEach { mode ->
+                                    val isSelected = mode == state.mode
+                                    val pillColor by animateColorAsState(
+                                        targetValue = if (isSelected) KartaEmerald else Color.Transparent,
+                                        animationSpec = tween(durationMillis = 180),
+                                        label = "auth_mode_pill"
+                                    )
+                                    val textColor by animateColorAsState(
+                                        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        animationSpec = tween(durationMillis = 180),
+                                        label = "auth_mode_text"
+                                    )
 
-                                Surface(
-                                    onClick = { if (!state.isLoading) onModeSelected(mode) },
-                                    shape = CircleShape,
-                                    color = pillColor,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = 40.dp)
-                                        .semantics { selected = isSelected }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = mode.label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = textColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                                        )
+                                    Surface(
+                                        onClick = { if (!state.isLoading) onModeSelected(mode) },
+                                        shape = CircleShape,
+                                        color = pillColor,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = 40.dp)
+                                            .semantics { selected = isSelected }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = mode.label,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = textColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
+
+                        Text(
+                            text = if (state.mode == AuthMode.LOGIN) {
+                                "Sign in with your username and PIN to access your account."
+                            } else {
+                                "Choose a unique username and 4–6 digit PIN to create your account."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        OutlinedTextField(
+                            value = state.username,
+                            onValueChange = onUsernameChange,
+                            enabled = !state.isLoading,
+                            label = { Text("Username") },
+                            placeholder = { Text("e.g. moki") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            isError = state.usernameError != null,
+                            supportingText = state.usernameError?.let { error ->
+                                { Text(text = error, color = KartaError) }
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = KartaEmerald,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                errorBorderColor = KartaError,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(
+                            text = "Enter your PIN to unlock Karta.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-
-                    Text(
-                        text = if (state.mode == AuthMode.LOGIN) {
-                            "Sign in with your username and PIN to access your account."
-                        } else {
-                            "Choose a unique username and 4–6 digit PIN to create your account."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    OutlinedTextField(
-                        value = state.username,
-                        onValueChange = onUsernameChange,
-                        enabled = !state.isLoading,
-                        label = { Text("Username") },
-                        placeholder = { Text("e.g. moki") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        isError = state.usernameError != null,
-                        supportingText = state.usernameError?.let { error ->
-                            { Text(text = error, color = KartaError) }
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = KartaEmerald,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            errorBorderColor = KartaError,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
 
                     OutlinedTextField(
                         value = state.pin,
@@ -295,9 +316,11 @@ fun AuthScreen(
                         },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.NumberPassword,
-                            imeAction = ImeAction.Done
+                            imeAction = if (state.mode == AuthMode.SIGN_UP) ImeAction.Next else ImeAction.Done
                         ),
-                        keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                        keyboardActions = KeyboardActions(
+                            onDone = { if (state.mode == AuthMode.LOGIN && isSubmitEnabled) onSubmit() }
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = KartaEmerald,
@@ -309,19 +332,111 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    state.errorMessage?.let { error ->
+                    if (state.mode == AuthMode.SIGN_UP) {
+                        OutlinedTextField(
+                            value = state.confirmPin,
+                            onValueChange = onConfirmPinChange,
+                            enabled = !state.isLoading,
+                            label = { Text("Confirm PIN") },
+                            placeholder = { Text("••••") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = onToggleConfirmPinVisibility) {
+                                    Icon(
+                                        imageVector = if (state.isConfirmPinVisible) {
+                                            Icons.Rounded.VisibilityOff
+                                        } else {
+                                            Icons.Rounded.Visibility
+                                        },
+                                        contentDescription = if (state.isConfirmPinVisible) "Hide Confirm PIN" else "Show Confirm PIN",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            isError = state.confirmPinError != null,
+                            supportingText = state.confirmPinError?.let { error ->
+                                { Text(text = error, color = KartaError) }
+                            },
+                            singleLine = true,
+                            visualTransformation = if (state.isConfirmPinVisible) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.NumberPassword,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = { if (isSubmitEnabled) onSubmit() }
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = KartaEmerald,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                errorBorderColor = KartaError,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    if (!state.isQuickUnlock) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = !state.isLoading) {
+                                    onRememberMeChange(!state.rememberMe)
+                                }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = state.rememberMe,
+                                onCheckedChange = onRememberMeChange,
+                                enabled = !state.isLoading,
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = KartaEmerald,
+                                    checkmarkColor = Color.White
+                                )
+                            )
+                            Text(
+                                text = "Remember me",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    if (state.remainingLockSeconds > 0) {
                         Text(
-                            text = error,
+                            text = "Too many failed attempts. Try again in ${state.remainingLockSeconds}s",
                             style = MaterialTheme.typography.labelMedium,
                             color = KartaError
                         )
+                    } else {
+                        state.errorMessage?.let { error ->
+                            Text(
+                                text = error,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = KartaError
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(2.dp))
 
                     Button(
                         onClick = onSubmit,
-                        enabled = !state.isLoading,
+                        enabled = isSubmitEnabled,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = KartaEmerald,
@@ -339,11 +454,29 @@ fun AuthScreen(
                             )
                         } else {
                             Text(
-                                text = if (state.mode == AuthMode.LOGIN) "Sign In" else "Create Account",
+                                text = when {
+                                    state.isQuickUnlock -> "Unlock"
+                                    state.mode == AuthMode.LOGIN -> "Sign In"
+                                    else -> "Create Account"
+                                },
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
                     }
+                }
+            }
+
+            if (state.isQuickUnlock) {
+                TextButton(
+                    onClick = onSwitchAccount,
+                    enabled = !state.isLoading,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(
+                        text = "Switch account",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
