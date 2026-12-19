@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(
     private val preferencesRepository: UserPreferencesRepository,
     private val cloudSyncRepository: CloudSyncRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val isBiometricSupported: Boolean = false
 ) : ViewModel() {
 
     private val isEditingProfile = MutableStateFlow(false)
@@ -71,6 +72,8 @@ class SettingsViewModel(
                 usernameDraft = nameDraft ?: prefs.effectiveDisplayName,
                 isEditingProfile = editing,
                 profileSavedMessage = message,
+                biometricEnabled = prefs.biometricEnabled,
+                isBiometricSupported = isBiometricSupported,
                 lastSyncedTimestamp = prefs.lastSyncedTimestamp,
                 hasPendingSync = prefs.hasPendingSync,
                 showSignOutConfirmDialog = signOutUi.showSignOutDialog,
@@ -100,6 +103,12 @@ class SettingsViewModel(
     fun setCurrency(currency: AppCurrency) {
         viewModelScope.launch {
             preferencesRepository.setCurrency(currency)
+        }
+    }
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setBiometricEnabled(enabled)
         }
     }
 
@@ -194,12 +203,18 @@ class SettingsViewModel(
         fun provideFactory(
             preferencesRepository: UserPreferencesRepository,
             cloudSyncRepository: CloudSyncRepository,
-            authRepository: AuthRepository
+            authRepository: AuthRepository,
+            isBiometricSupported: Boolean = false
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
-                    return SettingsViewModel(preferencesRepository, cloudSyncRepository, authRepository) as T
+                    return SettingsViewModel(
+                        preferencesRepository = preferencesRepository,
+                        cloudSyncRepository = cloudSyncRepository,
+                        authRepository = authRepository,
+                        isBiometricSupported = isBiometricSupported
+                    ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }

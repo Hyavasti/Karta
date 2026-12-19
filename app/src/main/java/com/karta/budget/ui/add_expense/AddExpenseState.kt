@@ -1,6 +1,7 @@
 package com.karta.budget.ui.add_expense
 
 import com.karta.budget.data.local.entity.CardEntity
+import com.karta.budget.domain.model.CardSummary
 import com.karta.budget.domain.model.ExpenseCategory
 import java.time.LocalDate
 import java.time.ZoneId
@@ -9,6 +10,12 @@ enum class AddExpenseStep {
     DETAILS,
     CLASSIFY_AND_CARD
 }
+
+data class InsufficientFundsInfo(
+    val expenseAmount: Double,
+    val paymentMethodLabel: String,
+    val availableBalance: Double
+)
 
 data class AddExpenseState(
     val step: AddExpenseStep = AddExpenseStep.DETAILS,
@@ -24,6 +31,9 @@ data class AddExpenseState(
     val customCategoryInput: String = "",
     val selectedCardId: Long? = null,
     val availableCards: List<CardEntity> = emptyList(),
+    val cardSummaries: List<CardSummary> = emptyList(),
+    val availableCashBalance: Double = 0.0,
+    val insufficientFundsInfo: InsufficientFundsInfo? = null,
     val isSaving: Boolean = false,
     val saveError: String? = null
 )

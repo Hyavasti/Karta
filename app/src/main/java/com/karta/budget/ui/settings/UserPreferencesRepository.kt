@@ -24,6 +24,7 @@ data class UserPreferences(
     val displayName: String = "",
     val rememberedUsername: String = "",
     val rememberMe: Boolean = true,
+    val biometricEnabled: Boolean = true,
     val neonSyncId: String = "",
     val sessionToken: String = "",
     val lastSyncedTimestamp: Long? = null,
@@ -67,6 +68,7 @@ class UserPreferencesRepository(
             displayName = prefs[KEY_DISPLAY_NAME].orEmpty(),
             rememberedUsername = prefs[KEY_REMEMBERED_USERNAME].orEmpty(),
             rememberMe = prefs[KEY_REMEMBER_ME] ?: true,
+            biometricEnabled = prefs[KEY_BIOMETRIC_ENABLED] ?: true,
             neonSyncId = prefs[KEY_NEON_SYNC_ID].orEmpty(),
             sessionToken = prefs[KEY_SESSION_TOKEN].orEmpty(),
             lastSyncedTimestamp = prefs[KEY_LAST_SYNCED_TIMESTAMP],
@@ -96,6 +98,12 @@ class UserPreferencesRepository(
     suspend fun updateDisplayName(displayName: String) {
         context.kartaPreferencesStore.edit { prefs ->
             prefs[KEY_DISPLAY_NAME] = displayName.trim()
+        }
+    }
+
+    suspend fun setBiometricEnabled(enabled: Boolean) {
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs[KEY_BIOMETRIC_ENABLED] = enabled
         }
     }
 
@@ -166,6 +174,7 @@ class UserPreferencesRepository(
         val KEY_DISPLAY_NAME = stringPreferencesKey("display_name")
         val KEY_REMEMBERED_USERNAME = stringPreferencesKey("remembered_username")
         val KEY_REMEMBER_ME = booleanPreferencesKey("remember_me")
+        val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
         val KEY_NEON_SYNC_ID = stringPreferencesKey("neon_sync_id")
         val KEY_SESSION_TOKEN = stringPreferencesKey("session_token")
         val KEY_LAST_SYNCED_TIMESTAMP = longPreferencesKey("last_synced_timestamp")

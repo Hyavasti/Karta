@@ -14,6 +14,9 @@ data class AuthUiState(
     val isPinVisible: Boolean = false,
     val isConfirmPinVisible: Boolean = false,
     val rememberMe: Boolean = true,
+    val biometricEnabled: Boolean = true,
+    val pinPadSelected: Boolean = false,
+    val biometricNotice: String? = null,
     val isLoading: Boolean = false,
     val loadingStatusText: String = "Signing you in...",
     val usernameError: String? = null,
@@ -25,4 +28,7 @@ data class AuthUiState(
 ) {
     val isQuickUnlock: Boolean
         get() = rememberedUsername.isNotBlank() && mode == AuthMode.LOGIN
+
+    val showMethodChooser: Boolean
+        get() = isQuickUnlock && biometricEnabled && !pinPadSelected
 }

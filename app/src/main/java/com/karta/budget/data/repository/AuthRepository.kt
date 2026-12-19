@@ -83,6 +83,14 @@ class AuthRepository(
         authResponse
     }
 
+    suspend fun unlockSessionWithBiometrics(): Result<Unit> = runCatching {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        require(prefs.isSignedIn) { "No active session found." }
+        CloudSyncWorker.ensurePeriodicSyncSchedule(context)
+        ReminderScheduler.ensureDailyReminderSchedule(context)
+        cloudSyncRepository.triggerBackgroundPull()
+    }
+
     suspend fun signOut() {
         cloudSyncRepository.cancelPendingForegroundPush()
         CloudSyncWorker.cancelAllSyncWork(context)

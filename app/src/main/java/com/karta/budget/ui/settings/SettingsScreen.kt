@@ -36,6 +36,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,6 +76,7 @@ fun SettingsScreen(
     onCancelEditProfile: () -> Unit,
     onUsernameChange: (String) -> Unit,
     onSaveProfile: () -> Unit,
+    onBiometricToggle: (Boolean) -> Unit,
     onSignOut: () -> Unit,
     onSyncAndSignOut: () -> Unit,
     onSignOutAnyway: () -> Unit,
@@ -130,6 +133,7 @@ fun SettingsScreen(
                         onCancelEditProfile = onCancelEditProfile,
                         onUsernameChange = onUsernameChange,
                         onSaveProfile = onSaveProfile,
+                        onBiometricToggle = onBiometricToggle,
                         onSignOut = onSignOut
                     )
                 }
@@ -168,6 +172,7 @@ fun SettingsScreen(
                         onCancelEditProfile = onCancelEditProfile,
                         onUsernameChange = onUsernameChange,
                         onSaveProfile = onSaveProfile,
+                        onBiometricToggle = onBiometricToggle,
                         onSignOut = onSignOut
                     )
                 }
@@ -219,6 +224,7 @@ private fun ProfileSectionCard(
     onCancelEditProfile: () -> Unit,
     onUsernameChange: (String) -> Unit,
     onSaveProfile: () -> Unit,
+    onBiometricToggle: (Boolean) -> Unit,
     onSignOut: () -> Unit
 ) {
     Surface(
@@ -328,6 +334,38 @@ private fun ProfileSectionCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Fingerprint Login",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (state.isBiometricSupported) {
+                                "Unlock Karta with your fingerprint"
+                            } else {
+                                "Unavailable or not enrolled on this device"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = state.biometricEnabled && state.isBiometricSupported,
+                        onCheckedChange = onBiometricToggle,
+                        enabled = state.isBiometricSupported,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
 
                 state.syncErrorMessage?.let { error ->
                     Text(

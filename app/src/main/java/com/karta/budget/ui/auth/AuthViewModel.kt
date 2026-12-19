@@ -35,12 +35,56 @@ class AuthViewModel(
         ensureLockTickerIfNeeded()
     }
 
+    fun syncBiometricPreference(enabled: Boolean) {
+        _uiState.update { it.copy(biometricEnabled = enabled) }
+    }
+
+    fun openPinPad(notice: String? = null) {
+        _uiState.update {
+            it.copy(
+                pinPadSelected = true,
+                biometricNotice = notice,
+                pinError = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun unlockWithBiometrics(onAuthenticated: () -> Unit) {
+        if (_uiState.value.isLoading) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    loadingStatusText = "Unlocking Karta...",
+                    biometricNotice = null,
+                    errorMessage = null
+                )
+            }
+            val result = authRepository.unlockSessionWithBiometrics()
+            result.onSuccess {
+                _uiState.update { it.copy(isLoading = false, pin = "", biometricNotice = null) }
+                onAuthenticated()
+            }.onFailure {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        pinPadSelected = true,
+                        biometricNotice = "Session expired. Please enter your PIN."
+                    )
+                }
+            }
+        }
+    }
+
     fun selectMode(mode: AuthMode) {
         if (_uiState.value.mode == mode || _uiState.value.isLoading) return
-        val remembered = _uiState.value.rememberedUsername
+        val current = _uiState.value
+        val remembered = current.rememberedUsername
         _uiState.value = AuthUiState(
             mode = mode,
             rememberedUsername = remembered,
+            biometricEnabled = current.biometricEnabled,
             remainingLockSeconds = if (mode == AuthMode.LOGIN && remembered.isNotBlank()) {
                 computeRemainingSeconds(remembered)
             } else {
@@ -132,14 +176,22 @@ class AuthViewModel(
 
     fun switchToFullLogin() {
         if (_uiState.value.isLoading) return
+        val biometricEnabled = _uiState.value.biometricEnabled
         viewModelScope.launch {
             authRepository.signOut()
-            _uiState.value = AuthUiState(mode = AuthMode.LOGIN)
+            _uiState.value = AuthUiState(
+                mode = AuthMode.LOGIN,
+                biometricEnabled = biometricEnabled
+            )
         }
     }
 
     fun resetToLogin() {
-        _uiState.value = AuthUiState(mode = AuthMode.LOGIN)
+        val biometricEnabled = _uiState.value.biometricEnabled
+        _uiState.value = AuthUiState(
+            mode = AuthMode.LOGIN,
+            biometricEnabled = biometricEnabled
+        )
     }
 
     fun submit(onAuthenticated: () -> Unit) {

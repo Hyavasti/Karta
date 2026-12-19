@@ -1,10 +1,10 @@
 {
     "logs": [
         {
-            "outputFile": "com.karta.budget.app-mergeDebugResources-64:/values-v30/values-v30.xml",
+            "outputFile": "com.karta.budget.app-mergeDebugResources-68:/values-v30/values-v30.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\jrsal\\.gradle\\caches\\8.10.2\\transforms\\3f7c81982aff9fcb4f917c0fac72f722\\transformed\\material3-release\\res\\values-v30\\values-v30.xml",
+                    "source": "C:\\Users\\jrsal\\.gradle\\caches\\8.10.2\\transforms\\6efce0bff91eb1f458381411b9c91709\\transformed\\material3-release\\res\\values-v30\\values-v30.xml",
                     "from": {
                         "startLines": "2",
                         "startColumns": "4",

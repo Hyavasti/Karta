@@ -8,6 +8,8 @@ data class SettingsState(
     val usernameDraft: String = "",
     val isEditingProfile: Boolean = false,
     val profileSavedMessage: String? = null,
+    val biometricEnabled: Boolean = true,
+    val isBiometricSupported: Boolean = false,
     val lastSyncedTimestamp: Long? = null,
     val hasPendingSync: Boolean = false,
     val showSignOutConfirmDialog: Boolean = false,

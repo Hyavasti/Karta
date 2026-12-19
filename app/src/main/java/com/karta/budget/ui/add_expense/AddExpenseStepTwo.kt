@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.karta.budget.domain.model.ExpenseCategory
+import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.accentColor
 
@@ -130,6 +131,21 @@ fun AddExpenseStepTwo(
                     )
                 }
             }
+
+            val currency = LocalAppCurrency.current
+            val balanceCaption = if (state.selectedCardId == null) {
+                "Available: ${currency.format(state.availableCashBalance)}"
+            } else {
+                val remaining = state.cardSummaries
+                    .firstOrNull { it.card.id == state.selectedCardId }
+                    ?.remainingLimit ?: 0.0
+                "Remaining limit: ${currency.format(remaining)}"
+            }
+            Text(
+                text = balanceCaption,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         if (state.saveError != null) {

@@ -50,6 +50,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.validation.InputSanitizers
@@ -108,20 +110,6 @@ fun SubscriptionDetailSheet(
             customDays != initialCustomDays
         )
 
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { targetValue ->
-            if (targetValue == SheetValue.Hidden && isDirty) {
-                focusManager.clearFocus()
-                keyboardController?.hide()
-                showDiscardDialog = true
-                false
-            } else {
-                true
-            }
-        }
-    )
-
     val cycleText = if (subscription.billingCycle == BillingCycle.CUSTOM) {
         val days = if (isEditing) customDays.toIntOrNull() ?: subscription.customIntervalDays ?: 30 else subscription.customIntervalDays ?: 30
         "Every $days days"
@@ -133,7 +121,7 @@ fun SubscriptionDetailSheet(
         .atZone(zone)
         .format(DetailBillingDateFormatter)
 
-    ModalBottomSheet(
+    Dialog(
         onDismissRequest = {
             if (isDirty) {
                 focusManager.clearFocus()
@@ -143,22 +131,24 @@ fun SubscriptionDetailSheet(
                 onDismiss()
             }
         },
-        sheetState = sheetState,
-        contentWindowInsets = { WindowInsets(0) },
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) }
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -387,6 +377,7 @@ fun SubscriptionDetailSheet(
                 ) {
                     Text("Close", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
             }
         }
     }

@@ -2,10 +2,10 @@ package com.karta.budget
 
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.karta.budget.data.auth.BiometricAuthHelper
 import com.karta.budget.data.local.AppDatabase
 import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CardRepository
@@ -35,7 +36,7 @@ import com.karta.budget.ui.settings.ThemeMode
 import com.karta.budget.ui.settings.UserPreferencesRepository
 import com.karta.budget.ui.theme.KartaTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -99,8 +100,9 @@ class MainActivity : ComponentActivity() {
                     factory = AuthViewModel.provideFactory(authRepository)
                 )
 
-                LaunchedEffect(prefs.isSignedIn, prefs.rememberedUsername) {
+                LaunchedEffect(prefs.isSignedIn, prefs.rememberedUsername, prefs.biometricEnabled) {
                     authViewModel.syncRememberedUsername(prefs.rememberedUsername)
+                    authViewModel.syncBiometricPreference(prefs.biometricEnabled)
                     if (!prefs.isSignedIn) {
                         isUnlockedForSession = false
                         authViewModel.resetToLogin()
@@ -108,6 +110,9 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val canEnterApp = prefs.isSignedIn && isUnlockedForSession
+                val isBiometricAvailable = remember {
+                    BiometricAuthHelper.isBiometricAvailable(this@MainActivity)
+                }
 
                 KartaTheme(
                     themeMode = prefs.themeMode,
@@ -119,6 +124,7 @@ class MainActivity : ComponentActivity() {
 
                         AuthScreen(
                             state = authState,
+                            isBiometricAvailable = isBiometricAvailable,
                             onModeSelected = authViewModel::selectMode,
                             onUsernameChange = authViewModel::onUsernameChange,
                             onPinChange = authViewModel::onPinChange,
@@ -132,6 +138,31 @@ class MainActivity : ComponentActivity() {
                             onTogglePinVisibility = authViewModel::togglePinVisibility,
                             onToggleConfirmPinVisibility = authViewModel::toggleConfirmPinVisibility,
                             onRememberMeChange = authViewModel::onRememberMeChange,
+                            onBiometricsClick = {
+                                if (BiometricAuthHelper.isBiometricAvailable(this@MainActivity)) {
+                                    BiometricAuthHelper.authenticate(
+                                        activity = this@MainActivity,
+                                        onSuccess = {
+                                            authViewModel.unlockWithBiometrics {
+                                                isUnlockedForSession = true
+                                            }
+                                        },
+                                        onFallbackToPin = {
+                                            authViewModel.openPinPad()
+                                        },
+                                        onError = { errorMsg ->
+                                            authViewModel.openPinPad(notice = errorMsg)
+                                        }
+                                    )
+                                } else {
+                                    authViewModel.openPinPad(
+                                        notice = "Fingerprint is unavailable or not enrolled. Enter your PIN."
+                                    )
+                                }
+                            },
+                            onPinLoginClick = {
+                                authViewModel.openPinPad()
+                            },
                             onSwitchAccount = authViewModel::switchToFullLogin,
                             onSubmit = {
                                 authViewModel.submit(

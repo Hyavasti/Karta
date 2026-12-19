@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +52,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.karta.budget.data.auth.BiometricAuthHelper
 import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
@@ -361,11 +363,16 @@ fun KartaNavHost(
                     }
 
                     composable(KartaDestination.SETTINGS.route) {
+                        val context = LocalContext.current
+                        val isBiometricSupported = remember(context) {
+                            BiometricAuthHelper.isBiometricAvailable(context)
+                        }
                         val settingsViewModel: SettingsViewModel = viewModel(
                             factory = SettingsViewModel.provideFactory(
                                 preferencesRepository = preferencesRepository,
                                 cloudSyncRepository = cloudSyncRepository,
-                                authRepository = authRepository
+                                authRepository = authRepository,
+                                isBiometricSupported = isBiometricSupported
                             )
                         )
                         val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
@@ -379,6 +386,7 @@ fun KartaNavHost(
                             onCancelEditProfile = settingsViewModel::cancelEditingProfile,
                             onUsernameChange = settingsViewModel::onUsernameDraftChange,
                             onSaveProfile = settingsViewModel::saveProfile,
+                            onBiometricToggle = settingsViewModel::setBiometricEnabled,
                             onSignOut = settingsViewModel::requestSignOut,
                             onSyncAndSignOut = settingsViewModel::syncAndSignOut,
                             onSignOutAnyway = settingsViewModel::confirmSignOutAnyway,
@@ -396,7 +404,8 @@ fun KartaNavHost(
         val addExpenseViewModel: AddExpenseViewModel = viewModel(
             factory = AddExpenseViewModel.provideFactory(
                 expenseRepository = expenseRepository,
-                cardRepository = cardRepository
+                cardRepository = cardRepository,
+                cashRepository = cashRepository
             )
         )
         AddExpenseBottomSheet(

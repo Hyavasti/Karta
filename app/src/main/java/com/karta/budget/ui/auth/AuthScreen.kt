@@ -1,7 +1,11 @@
 package com.karta.budget.ui.auth
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -83,6 +87,7 @@ private val AuthErrorOnDark = Color(0xFFFF8A80)
 @Composable
 fun AuthScreen(
     state: AuthUiState,
+    isBiometricAvailable: Boolean,
     onModeSelected: (AuthMode) -> Unit,
     onUsernameChange: (String) -> Unit,
     onPinChange: (String) -> Unit,
@@ -92,6 +97,8 @@ fun AuthScreen(
     onTogglePinVisibility: () -> Unit,
     onToggleConfirmPinVisibility: () -> Unit,
     onRememberMeChange: (Boolean) -> Unit,
+    onBiometricsClick: () -> Unit,
+    onPinLoginClick: () -> Unit,
     onSwitchAccount: () -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier
@@ -100,13 +107,30 @@ fun AuthScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (state.isQuickUnlock) {
-            QuickPinUnlockLayout(
-                state = state,
-                onPinDigitClick = onPinDigitClick,
-                onPinBackspaceClick = onPinBackspaceClick,
-                onSwitchAccount = onSwitchAccount,
-                onNeedHelpClick = { showHelpDialog = true }
-            )
+            AnimatedContent(
+                targetState = state.showMethodChooser,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                label = "quick_unlock_mode"
+            ) { showChooser ->
+                if (showChooser) {
+                    QuickMethodChooserLayout(
+                        state = state,
+                        isBiometricAvailable = isBiometricAvailable,
+                        onBiometricsClick = onBiometricsClick,
+                        onPinLoginClick = onPinLoginClick,
+                        onSwitchAccount = onSwitchAccount,
+                        onNeedHelpClick = { showHelpDialog = true }
+                    )
+                } else {
+                    QuickPinUnlockLayout(
+                        state = state,
+                        onPinDigitClick = onPinDigitClick,
+                        onPinBackspaceClick = onPinBackspaceClick,
+                        onSwitchAccount = onSwitchAccount,
+                        onNeedHelpClick = { showHelpDialog = true }
+                    )
+                }
+            }
         } else {
             FullAuthLayout(
                 state = state,
@@ -154,6 +178,131 @@ private fun Modifier.obsidianHeroBackground(): Modifier = background(
         radius = 950f
     )
 )
+
+@Composable
+private fun QuickMethodChooserLayout(
+    state: AuthUiState,
+    isBiometricAvailable: Boolean,
+    onBiometricsClick: () -> Unit,
+    onPinLoginClick: () -> Unit,
+    onSwitchAccount: () -> Unit,
+    onNeedHelpClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .obsidianHeroBackground()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 380.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.karta_icon),
+                    contentDescription = "Karta",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                )
+                Text(
+                    text = "Karta",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = Color.White
+                )
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+            ) {
+                Text(
+                    text = "@${state.rememberedUsername}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Choose how to sign in",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.78f)
+                )
+
+                LoginMethodSelectorCard(
+                    biometricsEnabled = isBiometricAvailable,
+                    onBiometricsClick = onBiometricsClick,
+                    onPinClick = onPinLoginClick
+                )
+
+                state.biometricNotice?.let { notice ->
+                    Text(
+                        text = notice,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.78f),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 380.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = onSwitchAccount,
+                enabled = !state.isLoading
+            ) {
+                Text(
+                    text = "Switch Account",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White.copy(alpha = 0.78f)
+                )
+            }
+
+            TextButton(
+                onClick = onNeedHelpClick,
+                enabled = !state.isLoading
+            ) {
+                Text(
+                    text = "Need Help?",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = AuthAccent
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun QuickPinUnlockLayout(
@@ -246,11 +395,15 @@ private fun QuickPinUnlockLayout(
                         color = AuthErrorOnDark,
                         textAlign = TextAlign.Center
                     )
-                } else if (state.pinError != null || state.errorMessage != null) {
+                } else if (state.pinError != null || state.errorMessage != null || state.biometricNotice != null) {
                     Text(
-                        text = state.pinError ?: state.errorMessage.orEmpty(),
+                        text = state.pinError ?: state.errorMessage ?: state.biometricNotice.orEmpty(),
                         style = MaterialTheme.typography.labelMedium,
-                        color = AuthErrorOnDark,
+                        color = if (state.pinError != null || state.errorMessage != null) {
+                            AuthErrorOnDark
+                        } else {
+                            Color.White.copy(alpha = 0.78f)
+                        },
                         textAlign = TextAlign.Center
                     )
                 }

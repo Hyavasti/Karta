@@ -69,6 +69,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karta.budget.domain.model.BillingCycle
@@ -112,20 +114,6 @@ fun AddSubscriptionBottomSheet(
         state.selectedCardId != null ||
         state.billingCycle != BillingCycle.MONTHLY
 
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { targetValue ->
-            if (targetValue == SheetValue.Hidden && isDirty) {
-                focusManager.clearFocus()
-                keyboardController?.hide()
-                showDiscardDialog = true
-                false
-            } else {
-                true
-            }
-        }
-    )
-
     val zone = ZoneId.systemDefault()
     val formattedNextDate = Instant.ofEpochMilli(state.nextBillingTimestamp)
         .atZone(zone)
@@ -142,7 +130,7 @@ fun AddSubscriptionBottomSheet(
         onDismiss()
     }
 
-    ModalBottomSheet(
+    Dialog(
         onDismissRequest = {
             if (isDirty) {
                 focusManager.clearFocus()
@@ -153,22 +141,24 @@ fun AddSubscriptionBottomSheet(
                 onDismiss()
             }
         },
-        sheetState = sheetState,
-        contentWindowInsets = { WindowInsets(0) },
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) }
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             Text(
                 text = "New Subscription",
                 style = MaterialTheme.typography.titleLarge,
@@ -438,6 +428,7 @@ fun AddSubscriptionBottomSheet(
                     text = if (state.isSaving) "Saving..." else "Save Subscription",
                     style = MaterialTheme.typography.titleMedium
                 )
+            }
             }
         }
     }
