@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val canEnterApp = prefs.isSignedIn && (prefs.rememberMe || isUnlockedForSession)
+                val canEnterApp = prefs.isSignedIn && isUnlockedForSession
 
                 KartaTheme(
                     themeMode = prefs.themeMode,
@@ -127,6 +127,8 @@ class MainActivity : ComponentActivity() {
                             onModeSelected = authViewModel::selectMode,
                             onUsernameChange = authViewModel::onUsernameChange,
                             onPinChange = authViewModel::onPinChange,
+                            onPinDigitClick = authViewModel::appendPinDigit,
+                            onPinBackspaceClick = authViewModel::backspacePin,
                             onConfirmPinChange = authViewModel::onConfirmPinChange,
                             onTogglePinVisibility = authViewModel::togglePinVisibility,
                             onToggleConfirmPinVisibility = authViewModel::toggleConfirmPinVisibility,

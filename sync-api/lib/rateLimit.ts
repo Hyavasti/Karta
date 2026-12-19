@@ -43,13 +43,17 @@ function checkBucket(map: Map<string, Bucket>, key: string, max: number, now: nu
   return null;
 }
 
-function incrementBucket(map: Map<string, Bucket>, key: string, now: number): void {
+function incrementBucket(map: Map<string, Bucket>, key: string, max: number, now: number): void {
   pruneExpired(map, now);
   const existing = map.get(key);
   if (!existing || existing.resetAt <= now) {
     map.set(key, { count: 1, resetAt: now + WINDOW_MS });
   } else {
     existing.count += 1;
+    // Start the full 1-minute lockout window from the attempt that triggers the limit
+    if (existing.count === max) {
+      existing.resetAt = now + WINDOW_MS;
+    }
   }
 }
 
@@ -73,8 +77,8 @@ export function checkAuthRateLimit(ip: string, normalizedUsername: string): {
 
 export function recordAuthFailure(ip: string, normalizedUsername: string): void {
   const now = Date.now();
-  incrementBucket(ipBuckets, ip, now);
-  incrementBucket(userBuckets, normalizedUsername, now);
+  incrementBucket(ipBuckets, ip, MAX_IP_FAILURES, now);
+  incrementBucket(userBuckets, normalizedUsername, MAX_USER_FAILURES, now);
 }
 
 export function clearAuthFailures(ip: string, normalizedUsername: string): void {

@@ -102,7 +102,11 @@ class UserPreferencesRepository(
         context.kartaPreferencesStore.edit { prefs ->
             prefs[KEY_NEON_SYNC_ID] = accountId
             prefs[KEY_USERNAME] = normalized
-            prefs[KEY_REMEMBERED_USERNAME] = normalized
+            if (rememberMe) {
+                prefs[KEY_REMEMBERED_USERNAME] = normalized
+            } else {
+                prefs.remove(KEY_REMEMBERED_USERNAME)
+            }
             prefs[KEY_REMEMBER_ME] = rememberMe
             if (prefs[KEY_DISPLAY_NAME].isNullOrBlank()) {
                 prefs[KEY_DISPLAY_NAME] = username.trim()

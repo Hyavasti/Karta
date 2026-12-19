@@ -72,6 +72,35 @@ class AuthViewModel(
         }
     }
 
+    fun appendPinDigit(digit: Char) {
+        if (!digit.isDigit()) return
+        _uiState.update { state ->
+            if (state.pin.length >= 6 || state.isLoading || state.remainingLockSeconds > 0) {
+                state
+            } else {
+                state.copy(
+                    pin = state.pin + digit,
+                    pinError = null,
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    fun backspacePin() {
+        _uiState.update { state ->
+            if (state.pin.isEmpty() || state.isLoading) {
+                state
+            } else {
+                state.copy(
+                    pin = state.pin.dropLast(1),
+                    pinError = null,
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
     fun onConfirmPinChange(value: String) {
         val digitsOnly = value.filter { it.isDigit() }.take(6)
         _uiState.update {
