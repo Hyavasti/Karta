@@ -36,12 +36,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,10 +68,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karta.budget.domain.model.BillingCycle
+import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.domain.worker.ReminderScheduler
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -142,7 +149,12 @@ fun AddSubscriptionBottomSheet(
                 placeholder = { Text("Netflix, Gemini Pro, Spotify...") },
                 singleLine = true,
                 isError = state.serviceNameError != null,
-                supportingText = state.serviceNameError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                supportingText = {
+                    Text(
+                        text = state.serviceNameError ?: "${state.serviceNameInput.length}/${InputSanitizers.MAX_SERVICE_NAME_LENGTH}",
+                        color = if (state.serviceNameError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -289,25 +301,61 @@ fun AddSubscriptionBottomSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Linked Card",
+                    text = "Payment Method",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                var paymentMenuExpanded by remember { mutableStateOf(false) }
+                val selectedCard = state.availableCards.firstOrNull { it.id == state.selectedCardId }
+                val selectedPaymentLabel = selectedCard?.let { "${it.cardName} • ${it.lastFourDigits}" } ?: "Cash"
+
+                ExposedDropdownMenuBox(
+                    expanded = paymentMenuExpanded,
+                    onExpandedChange = { paymentMenuExpanded = !paymentMenuExpanded }
                 ) {
-                    SubscriptionPill(
-                        label = "Cash",
-                        isSelected = state.selectedCardId == null,
-                        onClick = { viewModel.onCardSelected(null) }
+                    OutlinedTextField(
+                        value = selectedPaymentLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = paymentMenuExpanded)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                     )
-                    state.availableCards.forEach { card ->
-                        SubscriptionPill(
-                            label = "${card.cardName} • ${card.lastFourDigits}",
-                            isSelected = state.selectedCardId == card.id,
-                            onClick = { viewModel.onCardSelected(card.id) }
+
+                    ExposedDropdownMenu(
+                        expanded = paymentMenuExpanded,
+                        onDismissRequest = { paymentMenuExpanded = false },
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Cash") },
+                            onClick = {
+                                viewModel.onCardSelected(null)
+                                paymentMenuExpanded = false
+                            }
                         )
+                        state.availableCards.forEach { card ->
+                            DropdownMenuItem(
+                                text = { Text("${card.cardName} • ${card.lastFourDigits}") },
+                                onClick = {
+                                    viewModel.onCardSelected(card.id)
+                                    paymentMenuExpanded = false
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -362,8 +410,23 @@ fun AddSubscriptionBottomSheet(
     }
 
     if (showDatePicker) {
+        val today = LocalDate.now(zone)
+        val minDate = if (state.billingCycle == BillingCycle.CUSTOM) today.plusDays(1) else today
+        val maxDate = today.plusDays(InputSanitizers.MAX_CUSTOM_DAYS.toLong())
+        val minMillis = minDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val maxMillis = maxDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
         val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = state.nextBillingTimestamp
+            initialSelectedDateMillis = state.nextBillingTimestamp.coerceIn(minMillis, maxMillis),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return if (state.billingCycle == BillingCycle.CUSTOM) {
+                        utcTimeMillis in minMillis..maxMillis
+                    } else {
+                        utcTimeMillis >= minMillis
+                    }
+                }
+            }
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -371,12 +434,7 @@ fun AddSubscriptionBottomSheet(
                 TextButton(
                     onClick = {
                         pickerState.selectedDateMillis?.let { utcMillis ->
-                            val picked = Instant.ofEpochMilli(utcMillis)
-                                .atZone(ZoneOffset.UTC)
-                                .toLocalDate()
-                            viewModel.onNextBillingDateSelected(
-                                picked.atStartOfDay(zone).toInstant().toEpochMilli()
-                            )
+                            viewModel.onNextBillingDateSelected(utcMillis)
                         }
                         showDatePicker = false
                     }

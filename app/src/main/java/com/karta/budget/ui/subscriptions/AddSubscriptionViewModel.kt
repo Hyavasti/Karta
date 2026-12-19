@@ -8,11 +8,17 @@ import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.SubscriptionRepository
 import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.rule.SubscriptionReminderRule
+import com.karta.budget.domain.validation.InputSanitizers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 
 class AddSubscriptionViewModel(
     private val subscriptionRepository: SubscriptionRepository,
@@ -31,12 +37,15 @@ class AddSubscriptionViewModel(
     }
 
     fun onServiceNameChange(input: String) {
-        _state.update { it.copy(serviceNameInput = input, serviceNameError = null) }
+        val sanitized = InputSanitizers.sanitizeLettersOnly(
+            input = input,
+            maxLength = InputSanitizers.MAX_SERVICE_NAME_LENGTH
+        )
+        _state.update { it.copy(serviceNameInput = sanitized, serviceNameError = null) }
     }
 
     fun onAmountChange(input: String) {
-        val sanitized = input.filter { it.isDigit() || it == '.' }
-        if (sanitized.count { it == '.' } > 1) return
+        val sanitized = InputSanitizers.sanitizeDecimalAmount(input)
         _state.update { it.copy(amountInput = sanitized, amountError = null) }
     }
 
@@ -57,20 +66,21 @@ class AddSubscriptionViewModel(
     }
 
     fun onCustomDaysChange(input: String) {
-        val digits = input.filter { it.isDigit() }.take(3)
-        val parsed = digits.toIntOrNull()
-        val nextBilling = if (parsed != null && parsed > 0) {
-            SubscriptionReminderRule.computeNextBillingTimestamp(
-                fromTimestamp = System.currentTimeMillis(),
-                cycle = BillingCycle.CUSTOM,
-                customIntervalDays = parsed
-            )
+        val sanitized = InputSanitizers.sanitizeCustomDays(input)
+        val parsed = sanitized.toIntOrNull()
+        val zone = ZoneId.systemDefault()
+        val nextBilling = if (parsed != null && parsed in InputSanitizers.MIN_CUSTOM_DAYS..InputSanitizers.MAX_CUSTOM_DAYS) {
+            LocalDate.now(zone)
+                .plusDays(parsed.toLong())
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
         } else {
             _state.value.nextBillingTimestamp
         }
         _state.update {
             it.copy(
-                customDaysInput = digits,
+                customDaysInput = sanitized,
                 customDaysError = null,
                 nextBillingTimestamp = nextBilling
             )
@@ -78,7 +88,29 @@ class AddSubscriptionViewModel(
     }
 
     fun onNextBillingDateSelected(millis: Long) {
-        _state.update { it.copy(nextBillingTimestamp = millis) }
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val selectedDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
+        if (_state.value.billingCycle == BillingCycle.CUSTOM) {
+            val rawDays = ChronoUnit.DAYS.between(today, selectedDate).toInt()
+            val clampedDays = rawDays.coerceIn(InputSanitizers.MIN_CUSTOM_DAYS, InputSanitizers.MAX_CUSTOM_DAYS)
+            val syncedMillis = today.plusDays(clampedDays.toLong())
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
+            _state.update {
+                it.copy(
+                    customDaysInput = clampedDays.toString(),
+                    customDaysError = null,
+                    nextBillingTimestamp = syncedMillis
+                )
+            }
+        } else {
+            val safeDate = if (selectedDate.isBefore(today)) today else selectedDate
+            val localMillis = safeDate.atStartOfDay(zone).toInstant().toEpochMilli()
+            _state.update { it.copy(nextBillingTimestamp = localMillis) }
+        }
     }
 
     fun onReminderDaysSelected(days: Int) {
@@ -94,20 +126,18 @@ class AddSubscriptionViewModel(
         if (current.isSaving) return
 
         val trimmedName = current.serviceNameInput.trim()
-        val parsedAmount = current.amountInput.toDoubleOrNull()
         val parsedCustomDays = current.customDaysInput.toIntOrNull()
 
         val nameError = if (trimmedName.isBlank()) "Enter a service name" else null
-        val amountError = when {
-            current.amountInput.isBlank() -> "Enter a price"
-            parsedAmount == null || parsedAmount <= 0.0 -> "Enter a price greater than 0"
-            else -> null
-        }
+        val amountError = InputSanitizers.validateDecimalAmount(
+            input = current.amountInput,
+            emptyMessage = "Enter a price"
+        )
         val customDaysError = if (
             current.billingCycle == BillingCycle.CUSTOM &&
-            (parsedCustomDays == null || parsedCustomDays <= 0)
+            (parsedCustomDays == null || parsedCustomDays !in InputSanitizers.MIN_CUSTOM_DAYS..InputSanitizers.MAX_CUSTOM_DAYS)
         ) {
-            "Enter days > 0"
+            "Enter days between ${InputSanitizers.MIN_CUSTOM_DAYS} and ${InputSanitizers.MAX_CUSTOM_DAYS}"
         } else {
             null
         }
@@ -129,7 +159,7 @@ class AddSubscriptionViewModel(
                 subscriptionRepository.saveSubscription(
                     SubscriptionEntity(
                         serviceName = trimmedName,
-                        amount = parsedAmount!!,
+                        amount = current.amountInput.toDouble(),
                         billingCycle = current.billingCycle,
                         nextBillingTimestamp = current.nextBillingTimestamp,
                         reminderDaysBefore = current.reminderDaysBefore,

@@ -355,6 +355,7 @@ fun KartaNavHost(
 
                         SubscriptionsScreen(
                             uiState = uiState,
+                            onUpdateSubscription = subscriptionsViewModel::updateSubscription,
                             onDeleteSubscription = subscriptionsViewModel::deleteSubscription
                         )
                     }

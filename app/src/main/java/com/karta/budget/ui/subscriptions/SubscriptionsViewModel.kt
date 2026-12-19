@@ -39,6 +39,12 @@ class SubscriptionsViewModel(
             initialValue = SubscriptionsUiState()
         )
 
+    fun updateSubscription(subscription: SubscriptionEntity) {
+        viewModelScope.launch {
+            subscriptionRepository.saveSubscription(subscription)
+        }
+    }
+
     fun deleteSubscription(subscriptionId: Long) {
         viewModelScope.launch {
             subscriptionRepository.deleteSubscription(subscriptionId)

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 
@@ -78,11 +79,8 @@ fun AddCashBottomSheet(
             OutlinedTextField(
                 value = amountInput,
                 onValueChange = { input ->
-                    val sanitized = input.filter { it.isDigit() || it == '.' }
-                    if (sanitized.count { it == '.' } <= 1) {
-                        amountInput = sanitized
-                        amountError = null
-                    }
+                    amountInput = InputSanitizers.sanitizeDecimalAmount(input)
+                    amountError = null
                 },
                 label = { Text("Amount") },
                 placeholder = { Text("0.00") },
@@ -117,9 +115,20 @@ fun AddCashBottomSheet(
 
             OutlinedTextField(
                 value = sourceInput,
-                onValueChange = { sourceInput = it },
+                onValueChange = { input ->
+                    sourceInput = InputSanitizers.sanitizeLettersOnly(
+                        input = input,
+                        maxLength = InputSanitizers.MAX_SOURCE_LENGTH
+                    )
+                },
                 label = { Text("Where did it come from? (Optional)") },
                 placeholder = { Text("e.g. Salary, Allowance, Gift, Side Hustle") },
+                supportingText = {
+                    Text(
+                        text = "${sourceInput.length}/${InputSanitizers.MAX_SOURCE_LENGTH}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
@@ -154,12 +163,13 @@ fun AddCashBottomSheet(
 
                 Button(
                     onClick = {
-                        val parsedAmount = amountInput.toDoubleOrNull()
-                        if (parsedAmount == null || parsedAmount <= 0.0) {
-                            amountError = "Enter an amount greater than 0"
+                        val validationError = InputSanitizers.validateDecimalAmount(amountInput)
+                        if (validationError != null) {
+                            amountError = validationError
                             return@Button
                         }
-                        onConfirm(parsedAmount, sourceInput)
+                        val parsedAmount = amountInput.toDouble()
+                        onConfirm(parsedAmount, sourceInput.trim())
                         onDismiss()
                     },
                     shape = CircleShape,

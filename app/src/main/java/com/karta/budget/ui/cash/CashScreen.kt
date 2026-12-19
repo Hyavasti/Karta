@@ -69,6 +69,7 @@ fun CashScreen(
     modifier: Modifier = Modifier
 ) {
     var entryPendingDelete by remember { mutableStateOf<CashEntryEntity?>(null) }
+    var selectedTimelineItem by remember { mutableStateOf<CashTimelineItem?>(null) }
     val configuration = LocalConfiguration.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -117,12 +118,14 @@ fun CashScreen(
                             when (item) {
                                 is CashTimelineItem.CashIn -> CashEntryListItem(
                                     entry = item.entry,
+                                    onClick = { selectedTimelineItem = item },
                                     onDeleteClick = { entryPendingDelete = item.entry }
                                 )
 
                                 is CashTimelineItem.CashExpense -> ExpenseListItem(
                                     expense = item.expense,
-                                    cardTag = "Cash"
+                                    cardTag = "Cash",
+                                    onClick = { selectedTimelineItem = item }
                                 )
                             }
                         }
@@ -163,18 +166,35 @@ fun CashScreen(
                         when (item) {
                             is CashTimelineItem.CashIn -> CashEntryListItem(
                                 entry = item.entry,
+                                onClick = { selectedTimelineItem = item },
                                 onDeleteClick = { entryPendingDelete = item.entry }
                             )
 
                             is CashTimelineItem.CashExpense -> ExpenseListItem(
                                 expense = item.expense,
-                                cardTag = "Cash"
+                                cardTag = "Cash",
+                                onClick = { selectedTimelineItem = item }
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    selectedTimelineItem?.let { detailItem ->
+        CashEntryDetailSheet(
+            item = detailItem,
+            onDismiss = { selectedTimelineItem = null },
+            onDeleteCashIn = if (detailItem is CashTimelineItem.CashIn) {
+                {
+                    selectedTimelineItem = null
+                    entryPendingDelete = detailItem.entry
+                }
+            } else {
+                null
+            }
+        )
     }
 
     entryPendingDelete?.let { entry ->
@@ -311,6 +331,7 @@ private fun CashMetric(
 @Composable
 private fun CashEntryListItem(
     entry: CashEntryEntity,
+    onClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -322,6 +343,7 @@ private fun CashEntryListItem(
         .format(CashDateTimeFormatter)
 
     Surface(
+        onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -330,7 +352,7 @@ private fun CashEntryListItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -360,11 +382,19 @@ private fun CashEntryListItem(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Cash In · $formattedDateTime",
+                    text = "Cash In",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = formattedDateTime,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -374,12 +404,13 @@ private fun CashEntryListItem(
                 text = formattedAmount,
                 style = KartaNumericTextStyles.rowAmount,
                 color = KartaSuccess,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
 
             IconButton(
                 onClick = onDeleteClick,
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.DeleteOutline,

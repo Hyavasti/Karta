@@ -28,6 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -50,10 +54,12 @@ private val SubscriptionNextDateFormatter: DateTimeFormatter =
 @Composable
 fun SubscriptionsScreen(
     uiState: SubscriptionsUiState,
+    onUpdateSubscription: (SubscriptionEntity) -> Unit,
     onDeleteSubscription: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
+    var selectedSubscription by remember { mutableStateOf<SubscriptionEntity?>(null) }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTwoColumn = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -127,11 +133,24 @@ fun SubscriptionsScreen(
                     SubscriptionCardTile(
                         subscription = subscription,
                         cardTag = cardTag,
+                        onClick = { selectedSubscription = subscription },
                         onDelete = { onDeleteSubscription(subscription.id) }
                     )
                 }
             }
         }
+    }
+
+    selectedSubscription?.let { subscription ->
+        val paymentMethodLabel = subscription.cardId?.let { id ->
+            uiState.cardTagsById[id]
+        } ?: "Cash"
+        SubscriptionDetailSheet(
+            subscription = subscription,
+            paymentMethodLabel = paymentMethodLabel,
+            onDismiss = { selectedSubscription = null },
+            onSave = onUpdateSubscription
+        )
     }
 }
 
@@ -139,6 +158,7 @@ fun SubscriptionsScreen(
 private fun SubscriptionCardTile(
     subscription: SubscriptionEntity,
     cardTag: String,
+    onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     val formattedPrice = LocalAppCurrency.current.format(subscription.amount)
@@ -153,6 +173,7 @@ private fun SubscriptionCardTile(
     }
 
     Surface(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,

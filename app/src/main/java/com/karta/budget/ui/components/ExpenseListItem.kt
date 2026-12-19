@@ -4,6 +4,7 @@ import com.karta.budget.ui.settings.LocalAppCurrency
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +43,8 @@ private val ExpenseDateTimeFormatter: DateTimeFormatter =
 fun ExpenseListItem(
     expense: ExpenseEntity,
     cardTag: String = "Cash",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
     val categoryColor = expense.category.accentColor()
     val categoryLabel = expense.customCategoryLabel
@@ -54,7 +56,9 @@ fun ExpenseListItem(
         .format(ExpenseDateTimeFormatter)
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)

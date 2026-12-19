@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 
@@ -98,15 +99,20 @@ fun AddCardDialog(
 
                 OutlinedTextField(
                     value = cardName,
-                    onValueChange = {
-                        cardName = it
+                    onValueChange = { input ->
+                        cardName = InputSanitizers.sanitizeCardName(input)
                         nameError = null
                     },
                     label = { Text("Card name") },
                     placeholder = { Text("Chase Sapphire, Daily Debit...") },
                     singleLine = true,
                     isError = nameError != null,
-                    supportingText = nameError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                    supportingText = {
+                        Text(
+                            text = nameError ?: "${cardName.length}/${InputSanitizers.MAX_CARD_NAME_LENGTH}",
+                            color = if (nameError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -173,14 +179,11 @@ fun AddCardDialog(
                 OutlinedTextField(
                     value = limitInput,
                     onValueChange = { input ->
-                        val sanitized = input.filter { it.isDigit() || it == '.' }
-                        if (sanitized.count { it == '.' } <= 1) {
-                            limitInput = sanitized
-                            limitError = null
-                        }
+                        limitInput = InputSanitizers.sanitizeWholeAmount(input)
+                        limitError = null
                     },
                     label = { Text("Spending limit") },
-                    placeholder = { Text("1500.00") },
+                    placeholder = { Text("1500") },
                     prefix = {
                         val currency = LocalAppCurrency.current
                         Text(
@@ -192,7 +195,7 @@ fun AddCardDialog(
                     singleLine = true,
                     isError = limitError != null,
                     supportingText = limitError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -247,20 +250,22 @@ fun AddCardDialog(
                     Button(
                         onClick = {
                             val trimmedName = cardName.trim()
-                            val parsedLimit = limitInput.toDoubleOrNull()
 
-                            nameError = if (trimmedName.isBlank()) "Enter a card name" else null
+                            nameError = when {
+                                trimmedName.isBlank() -> "Enter a card name"
+                                trimmedName.length > InputSanitizers.MAX_CARD_NAME_LENGTH -> "Max ${InputSanitizers.MAX_CARD_NAME_LENGTH} characters"
+                                else -> null
+                            }
                             digitsError = if (lastFour.length != 4) "4 digits" else null
                             expirationError = if (!ExpirationDateVisualTransformation.isValidMmYy(expirationDigits)) {
                                 "Valid MM/YY"
                             } else {
                                 null
                             }
-                            limitError = if (parsedLimit == null || parsedLimit <= 0.0) {
-                                "Enter a limit greater than 0"
-                            } else {
-                                null
-                            }
+                            limitError = InputSanitizers.validateWholeAmount(
+                                input = limitInput,
+                                emptyMessage = "Enter a spending limit"
+                            )
 
                             if (
                                 nameError == null &&
@@ -271,7 +276,7 @@ fun AddCardDialog(
                                 onConfirm(
                                     trimmedName,
                                     lastFour,
-                                    parsedLimit!!,
+                                    limitInput.toLong().toDouble(),
                                     selectedHex,
                                     ExpirationDateVisualTransformation.formatMmYy(expirationDigits)
                                 )
