@@ -172,10 +172,10 @@ fun KartaNavHost(
                                     onClick = {
                                         navController.navigate(destination.route) {
                                             popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
+                                                saveState = destination != KartaDestination.SETTINGS
                                             }
                                             launchSingleTop = true
-                                            restoreState = true
+                                            restoreState = destination != KartaDestination.SETTINGS
                                         }
                                     },
                                     icon = {
@@ -226,10 +226,10 @@ fun KartaNavHost(
                                 onClick = {
                                     navController.navigate(destination.route) {
                                         popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+                                            saveState = destination != KartaDestination.SETTINGS
                                         }
                                         launchSingleTop = true
-                                        restoreState = true
+                                        restoreState = destination != KartaDestination.SETTINGS
                                     }
                                 },
                                 icon = {
@@ -378,8 +378,6 @@ fun KartaNavHost(
                             onCancelEditProfile = settingsViewModel::cancelEditingProfile,
                             onUsernameChange = settingsViewModel::onUsernameDraftChange,
                             onSaveProfile = settingsViewModel::saveProfile,
-                            onBackupNow = settingsViewModel::backupNow,
-                            onRestoreFromCloud = settingsViewModel::restoreFromCloud,
                             onSignOut = settingsViewModel::requestSignOut,
                             onSyncAndSignOut = settingsViewModel::syncAndSignOut,
                             onSignOutAnyway = settingsViewModel::confirmSignOutAnyway,

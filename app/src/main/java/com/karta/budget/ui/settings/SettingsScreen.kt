@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,8 +74,6 @@ fun SettingsScreen(
     onCancelEditProfile: () -> Unit,
     onUsernameChange: (String) -> Unit,
     onSaveProfile: () -> Unit,
-    onBackupNow: () -> Unit,
-    onRestoreFromCloud: () -> Unit,
     onSignOut: () -> Unit,
     onSyncAndSignOut: () -> Unit,
     onSignOutAnyway: () -> Unit,
@@ -82,6 +82,15 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
+    val listState = rememberLazyListState()
+    val leftScrollState = rememberScrollState()
+    val rightScrollState = rememberScrollState()
+
+    LaunchedEffect(Unit) {
+        listState.scrollToItem(0)
+        leftScrollState.scrollTo(0)
+        rightScrollState.scrollTo(0)
+    }
 
     DisposableEffect(Unit) {
         onDispose { onClearTransientMessages() }
@@ -111,7 +120,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .weight(0.45f)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(leftScrollState),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     SettingsHeader()
@@ -123,17 +132,12 @@ fun SettingsScreen(
                         onSaveProfile = onSaveProfile,
                         onSignOut = onSignOut
                     )
-                    CloudSyncSectionCard(
-                        state = state,
-                        onBackupNow = onBackupNow,
-                        onRestoreFromCloud = onRestoreFromCloud
-                    )
                 }
 
                 Column(
                     modifier = Modifier
                         .weight(0.55f)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rightScrollState),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     CurrencySectionCard(
@@ -149,6 +153,7 @@ fun SettingsScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -164,13 +169,6 @@ fun SettingsScreen(
                         onUsernameChange = onUsernameChange,
                         onSaveProfile = onSaveProfile,
                         onSignOut = onSignOut
-                    )
-                }
-                item(key = "settings_cloud_sync") {
-                    CloudSyncSectionCard(
-                        state = state,
-                        onBackupNow = onBackupNow,
-                        onRestoreFromCloud = onRestoreFromCloud
                     )
                 }
                 item(key = "settings_currency") {
@@ -318,6 +316,27 @@ private fun ProfileSectionCard(
             }
 
             if (!state.isEditingProfile) {
+                val lastSyncedText = state.lastSyncedTimestamp?.let { timestamp ->
+                    val formatted = Instant.ofEpochMilli(timestamp)
+                        .atZone(ZoneId.systemDefault())
+                        .format(LastSyncedFormatter)
+                    if (state.hasPendingSync) "Last Synced: $formatted · Unsynced changes" else "Last Synced: $formatted"
+                } ?: if (state.hasPendingSync) "Last Synced: Never · Unsynced changes" else "Last Synced: Never"
+
+                Text(
+                    text = lastSyncedText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                state.syncErrorMessage?.let { error ->
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = KartaError
+                    )
+                }
+
                 OutlinedButton(
                     onClick = onSignOut,
                     shape = CircleShape,
@@ -331,122 +350,6 @@ private fun ProfileSectionCard(
                         color = KartaError
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CloudSyncSectionCard(
-    state: SettingsState,
-    onBackupNow: () -> Unit,
-    onRestoreFromCloud: () -> Unit
-) {
-    val lastSyncedText = state.lastSyncedTimestamp?.let { timestamp ->
-        val formatted = Instant.ofEpochMilli(timestamp)
-            .atZone(ZoneId.systemDefault())
-            .format(LastSyncedFormatter)
-        if (state.hasPendingSync) "Last Synced: $formatted · Unsynced changes" else "Last Synced: $formatted"
-    } ?: if (state.hasPendingSync) "Last Synced: Never · Unsynced changes" else "Last Synced: Never"
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Backup & Restore",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Offline-first local storage with optional encrypted backup",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = onBackupNow,
-                    enabled = !state.isSyncing,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                ) {
-                    if (state.isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    } else {
-                        Text(
-                            text = "Backup Now",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = onRestoreFromCloud,
-                    enabled = !state.isSyncing,
-                    shape = CircleShape,
-                    border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                ) {
-                    Text(
-                        text = "Restore Backup",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            if (state.isSyncing && state.syncActionLabel.isNotBlank()) {
-                ProcessingStatusPill(text = state.syncActionLabel)
-            }
-
-            Text(
-                text = lastSyncedText,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            state.syncStatusMessage?.let { status ->
-                Text(
-                    text = status,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = KartaSuccess
-                )
-            }
-
-            state.syncErrorMessage?.let { error ->
-                Text(
-                    text = error,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = KartaError
-                )
             }
         }
     }

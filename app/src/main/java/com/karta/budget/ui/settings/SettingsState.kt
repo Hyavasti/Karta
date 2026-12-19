@@ -12,9 +12,7 @@ data class SettingsState(
     val hasPendingSync: Boolean = false,
     val showSignOutConfirmDialog: Boolean = false,
     val isSyncing: Boolean = false,
-    val syncActionLabel: String = "",
     val isSigningOut: Boolean = false,
     val signingOutMessage: String = "Signing out...",
-    val syncStatusMessage: String? = null,
     val syncErrorMessage: String? = null
 )
