@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +56,8 @@ fun AddCashBottomSheet(
     var amountInput by remember { mutableStateOf("") }
     var sourceInput by remember { mutableStateOf("") }
     var amountError by remember { mutableStateOf<String?>(null) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var showDiscardDialog by remember { mutableStateOf(false) }
 
     val isDirty = amountInput.isNotBlank() || sourceInput.isNotBlank()
@@ -61,6 +66,8 @@ fun AddCashBottomSheet(
         skipPartiallyExpanded = true,
         confirmValueChange = { targetValue ->
             if (targetValue == SheetValue.Hidden && isDirty) {
+                focusManager.clearFocus()
+                keyboardController?.hide()
                 showDiscardDialog = true
                 false
             } else {
@@ -71,9 +78,16 @@ fun AddCashBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = {
-            if (isDirty) showDiscardDialog = true else onDismiss()
+            if (isDirty) {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+                showDiscardDialog = true
+            } else {
+                onDismiss()
+            }
         },
         sheetState = sheetState,
+        contentWindowInsets = { WindowInsets(0) },
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.karta.budget.data.local.entity.SubscriptionEntity
@@ -76,6 +79,8 @@ fun SubscriptionDetailSheet(
 ) {
     val currency = LocalAppCurrency.current
     val zone = ZoneId.systemDefault()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val initialPrice = remember(subscription.id) {
         BigDecimal.valueOf(subscription.amount).stripTrailingZeros().toPlainString()
@@ -107,6 +112,8 @@ fun SubscriptionDetailSheet(
         skipPartiallyExpanded = true,
         confirmValueChange = { targetValue ->
             if (targetValue == SheetValue.Hidden && isDirty) {
+                focusManager.clearFocus()
+                keyboardController?.hide()
                 showDiscardDialog = true
                 false
             } else {
@@ -128,9 +135,16 @@ fun SubscriptionDetailSheet(
 
     ModalBottomSheet(
         onDismissRequest = {
-            if (isDirty) showDiscardDialog = true else onDismiss()
+            if (isDirty) {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+                showDiscardDialog = true
+            } else {
+                onDismiss()
+            }
         },
         sheetState = sheetState,
+        contentWindowInsets = { WindowInsets(0) },
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) }
