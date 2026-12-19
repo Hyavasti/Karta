@@ -47,6 +47,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.domain.worker.ReminderScheduler
+import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import java.time.Instant
@@ -96,9 +98,26 @@ fun AddSubscriptionBottomSheet(
     onDismiss: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     var showDatePicker by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+
+    val isDirty = state.serviceNameInput.isNotBlank() ||
+        state.amountInput.isNotBlank() ||
+        state.selectedCardId != null ||
+        state.billingCycle != BillingCycle.MONTHLY
+
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { targetValue ->
+            if (targetValue == SheetValue.Hidden && isDirty) {
+                showDiscardDialog = true
+                false
+            } else {
+                true
+            }
+        }
+    )
 
     val zone = ZoneId.systemDefault()
     val formattedNextDate = Instant.ofEpochMilli(state.nextBillingTimestamp)
@@ -118,8 +137,12 @@ fun AddSubscriptionBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = {
-            viewModel.reset()
-            onDismiss()
+            if (isDirty) {
+                showDiscardDialog = true
+            } else {
+                viewModel.reset()
+                onDismiss()
+            }
         },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
@@ -411,20 +434,17 @@ fun AddSubscriptionBottomSheet(
 
     if (showDatePicker) {
         val today = LocalDate.now(zone)
-        val minDate = if (state.billingCycle == BillingCycle.CUSTOM) today.plusDays(1) else today
+        val minDate = today.plusDays(1)
         val maxDate = today.plusDays(InputSanitizers.MAX_CUSTOM_DAYS.toLong())
         val minMillis = minDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val maxMillis = maxDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
         val pickerState = rememberDatePickerState(
             initialSelectedDateMillis = state.nextBillingTimestamp.coerceIn(minMillis, maxMillis),
+            yearRange = today.year..(today.year + 1),
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    return if (state.billingCycle == BillingCycle.CUSTOM) {
-                        utcTimeMillis in minMillis..maxMillis
-                    } else {
-                        utcTimeMillis >= minMillis
-                    }
+                    return utcTimeMillis in minMillis..maxMillis
                 }
             }
         )
@@ -450,6 +470,17 @@ fun AddSubscriptionBottomSheet(
         ) {
             DatePicker(state = pickerState)
         }
+    }
+
+    if (showDiscardDialog) {
+        DiscardChangesDialog(
+            onKeepEditing = { showDiscardDialog = false },
+            onDiscard = {
+                showDiscardDialog = false
+                viewModel.reset()
+                onDismiss()
+            }
+        )
     }
 }
 

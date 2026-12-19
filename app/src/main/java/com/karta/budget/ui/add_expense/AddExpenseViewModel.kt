@@ -7,6 +7,7 @@ import com.karta.budget.data.local.entity.ExpenseEntity
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.ExpenseRepository
 import com.karta.budget.domain.model.ExpenseCategory
+import com.karta.budget.domain.validation.InputSanitizers
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -34,13 +35,13 @@ class AddExpenseViewModel(
     }
 
     fun onAmountChange(input: String) {
-        val sanitized = input.filter { it.isDigit() || it == '.' }
-        if (sanitized.count { it == '.' } > 1) return
+        val sanitized = InputSanitizers.sanitizeWholeAmount(input)
         _state.update { it.copy(amountInput = sanitized, amountError = null) }
     }
 
     fun onTitleChange(input: String) {
-        _state.update { it.copy(titleInput = input, titleError = null) }
+        val sanitized = InputSanitizers.sanitizeExpenseTitle(input)
+        _state.update { it.copy(titleInput = sanitized, titleError = null) }
     }
 
     fun onDateSelected(dateStartMillis: Long) {
@@ -49,13 +50,12 @@ class AddExpenseViewModel(
 
     fun proceedToStepTwo() {
         val current = _state.value
-        val parsedAmount = current.amountInput.toDoubleOrNull()
-        val amountError = when {
-            current.amountInput.isBlank() -> "Enter an amount"
-            parsedAmount == null || parsedAmount <= 0.0 -> "Enter an amount greater than 0"
-            else -> null
-        }
-        val titleError = if (current.titleInput.isBlank()) "Enter what this expense was for" else null
+        val amountError = InputSanitizers.validateWholeAmount(
+            input = current.amountInput,
+            emptyMessage = "Enter an amount"
+        )
+        val trimmedTitle = current.titleInput.trim()
+        val titleError = if (trimmedTitle.isBlank()) "Enter what this expense was for" else null
 
         if (amountError != null || titleError != null) {
             _state.update { it.copy(amountError = amountError, titleError = titleError) }
@@ -90,8 +90,8 @@ class AddExpenseViewModel(
         val current = _state.value
         if (current.isSaving) return
 
-        val amount = current.amountInput.toDoubleOrNull()
-        if (amount == null || amount <= 0.0 || current.titleInput.isBlank()) {
+        val amount = current.amountInput.toLongOrNull()?.toDouble()
+        if (amount == null || amount < 1.0 || current.titleInput.trim().isBlank()) {
             _state.update { it.copy(step = AddExpenseStep.DETAILS) }
             return
         }

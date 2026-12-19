@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.validation.InputSanitizers
+import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
@@ -72,29 +74,46 @@ fun SubscriptionDetailSheet(
     onDismiss: () -> Unit,
     onSave: (SubscriptionEntity) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val currency = LocalAppCurrency.current
     val zone = ZoneId.systemDefault()
 
-    var isEditing by remember(subscription.id) { mutableStateOf(false) }
-    var priceInput by remember(subscription.id) {
-        mutableStateOf(
-            BigDecimal.valueOf(subscription.amount).stripTrailingZeros().toPlainString()
-        )
+    val initialPrice = remember(subscription.id) {
+        BigDecimal.valueOf(subscription.amount).stripTrailingZeros().toPlainString()
     }
+    val initialCustomDays = remember(subscription.id) {
+        (subscription.customIntervalDays ?: 30)
+            .coerceIn(InputSanitizers.MIN_CUSTOM_DAYS, InputSanitizers.MAX_CUSTOM_DAYS)
+            .toString()
+    }
+
+    var isEditing by remember(subscription.id) { mutableStateOf(false) }
+    var priceInput by remember(subscription.id) { mutableStateOf(initialPrice) }
     var priceError by remember(subscription.id) { mutableStateOf<String?>(null) }
     var nextBillingMillis by remember(subscription.id) {
         mutableLongStateOf(subscription.nextBillingTimestamp)
     }
-    var customDays by remember(subscription.id) {
-        mutableStateOf(
-            (subscription.customIntervalDays ?: 30)
-                .coerceIn(InputSanitizers.MIN_CUSTOM_DAYS, InputSanitizers.MAX_CUSTOM_DAYS)
-                .toString()
-        )
-    }
+    var customDays by remember(subscription.id) { mutableStateOf(initialCustomDays) }
     var customDaysError by remember(subscription.id) { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+
+    val isDirty = isEditing && (
+        priceInput != initialPrice ||
+            nextBillingMillis != subscription.nextBillingTimestamp ||
+            customDays != initialCustomDays
+        )
+
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { targetValue ->
+            if (targetValue == SheetValue.Hidden && isDirty) {
+                showDiscardDialog = true
+                false
+            } else {
+                true
+            }
+        }
+    )
 
     val cycleText = if (subscription.billingCycle == BillingCycle.CUSTOM) {
         val days = if (isEditing) customDays.toIntOrNull() ?: subscription.customIntervalDays ?: 30 else subscription.customIntervalDays ?: 30
@@ -108,7 +127,9 @@ fun SubscriptionDetailSheet(
         .format(DetailBillingDateFormatter)
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (isDirty) showDiscardDialog = true else onDismiss()
+        },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -358,20 +379,17 @@ fun SubscriptionDetailSheet(
 
     if (showDatePicker) {
         val today = LocalDate.now(zone)
-        val minDate = if (subscription.billingCycle == BillingCycle.CUSTOM) today.plusDays(1) else today
+        val minDate = today.plusDays(1)
         val maxDate = today.plusDays(InputSanitizers.MAX_CUSTOM_DAYS.toLong())
         val minMillis = minDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val maxMillis = maxDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
         val pickerState = rememberDatePickerState(
             initialSelectedDateMillis = nextBillingMillis.coerceIn(minMillis, maxMillis),
+            yearRange = today.year..(today.year + 1),
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    return if (subscription.billingCycle == BillingCycle.CUSTOM) {
-                        utcTimeMillis in minMillis..maxMillis
-                    } else {
-                        utcTimeMillis >= minMillis
-                    }
+                    return utcTimeMillis in minMillis..maxMillis
                 }
             }
         )
@@ -411,6 +429,16 @@ fun SubscriptionDetailSheet(
         ) {
             DatePicker(state = pickerState)
         }
+    }
+
+    if (showDiscardDialog) {
+        DiscardChangesDialog(
+            onKeepEditing = { showDiscardDialog = false },
+            onDiscard = {
+                showDiscardDialog = false
+                onDismiss()
+            }
+        )
     }
 }
 

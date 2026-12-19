@@ -9,6 +9,7 @@ object InputSanitizers {
     const val MAX_CARD_NAME_LENGTH: Int = 24
     const val MAX_SOURCE_LENGTH: Int = 30
     const val MAX_SERVICE_NAME_LENGTH: Int = 30
+    const val MAX_EXPENSE_TITLE_LENGTH: Int = 30
 
     fun sanitizeDecimalAmount(
         input: String,
@@ -128,6 +129,37 @@ object InputSanitizers {
             val candidate = (builder.toString() + ch).toIntOrNull() ?: break
             if (candidate > MAX_CUSTOM_DAYS) break
             builder.append(ch)
+        }
+        return builder.toString()
+    }
+
+    fun sanitizeExpenseTitle(input: String, maxLength: Int = MAX_EXPENSE_TITLE_LENGTH): String {
+        return sanitizeCardName(input = input, maxLength = maxLength)
+    }
+
+    fun sanitizeExpiryDigits(input: String): String {
+        val builder = StringBuilder()
+        for (ch in input) {
+            if (!ch.isDigit()) continue
+            when (builder.length) {
+                0 -> {
+                    if (ch == '0' || ch == '1') {
+                        builder.append(ch)
+                    } else {
+                        // Auto-pad 2..9 to 02..09 so month is always 01..12
+                        builder.append('0').append(ch)
+                    }
+                }
+
+                1 -> {
+                    val first = builder[0]
+                    val validSecond = if (first == '0') ch in '1'..'9' else ch in '0'..'2'
+                    if (validSecond) builder.append(ch)
+                }
+
+                2, 3 -> builder.append(ch)
+                else -> break
+            }
         }
         return builder.toString()
     }

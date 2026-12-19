@@ -49,4 +49,12 @@ class InputSanitizersTest {
         assertEquals("365", InputSanitizers.sanitizeCustomDays("365"))
         assertEquals("36", InputSanitizers.sanitizeCustomDays("366"))
     }
+
+    @Test
+    fun `sanitizeExpiryDigits restricts month to 01 through 12`() {
+        assertEquals("0", InputSanitizers.sanitizeExpiryDigits("00"))
+        assertEquals("1", InputSanitizers.sanitizeExpiryDigits("13"))
+        assertEquals("1231", InputSanitizers.sanitizeExpiryDigits("1231"))
+        assertEquals("0529", InputSanitizers.sanitizeExpiryDigits("529"))
+    }
 }

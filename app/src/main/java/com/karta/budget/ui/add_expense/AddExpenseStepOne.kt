@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import java.time.Instant
@@ -81,7 +83,7 @@ fun AddExpenseStepOne(
             value = state.amountInput,
             onValueChange = onAmountChange,
             label = { Text("Price") },
-            placeholder = { Text("0.00") },
+            placeholder = { Text("0") },
             prefix = {
                 val currency = LocalAppCurrency.current
                 Text(
@@ -97,7 +99,7 @@ fun AddExpenseStepOne(
                 { Text(text = error, color = MaterialTheme.colorScheme.error) }
             },
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Decimal,
+                keyboardType = KeyboardType.Number,
                 imeAction = ImeAction.Next
             ),
             shape = RoundedCornerShape(14.dp),
@@ -121,8 +123,11 @@ fun AddExpenseStepOne(
             placeholder = { Text("Coffee, groceries, transit...") },
             singleLine = true,
             isError = state.titleError != null,
-            supportingText = state.titleError?.let { error ->
-                { Text(text = error, color = MaterialTheme.colorScheme.error) }
+            supportingText = {
+                Text(
+                    text = state.titleError ?: "${state.titleInput.length}/${InputSanitizers.MAX_EXPENSE_TITLE_LENGTH}",
+                    color = if (state.titleError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             },
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
@@ -192,8 +197,18 @@ fun AddExpenseStepOne(
     }
 
     if (showDatePicker) {
+        val today = LocalDate.now(zone)
+        val minDate = today.minusDays(7)
+        val minMillis = minDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val maxMillis = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = state.selectedDateMillis
+            initialSelectedDateMillis = state.selectedDateMillis.coerceIn(minMillis, maxMillis),
+            yearRange = minDate.year..today.year,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return utcTimeMillis in minMillis..maxMillis
+                }
+            }
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },

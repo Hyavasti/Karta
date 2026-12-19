@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.karta.budget.domain.validation.InputSanitizers
+import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 
@@ -77,8 +78,18 @@ fun AddCardDialog(
     var digitsError by remember { mutableStateOf<String?>(null) }
     var expirationError by remember { mutableStateOf<String?>(null) }
     var limitError by remember { mutableStateOf<String?>(null) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    val isDirty = cardName.isNotBlank() ||
+        lastFour.isNotBlank() ||
+        expirationDigits.isNotBlank() ||
+        limitInput.isNotBlank()
+
+    Dialog(
+        onDismissRequest = {
+            if (isDirty) showDiscardDialog = true else onDismiss()
+        }
+    ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -154,7 +165,7 @@ fun AddCardDialog(
                     OutlinedTextField(
                         value = expirationDigits,
                         onValueChange = { input ->
-                            expirationDigits = input.filter { it.isDigit() }.take(4)
+                            expirationDigits = InputSanitizers.sanitizeExpiryDigits(input)
                             expirationError = null
                         },
                         label = { Text("Exp (MM/YY)") },
@@ -294,5 +305,15 @@ fun AddCardDialog(
                 }
             }
         }
+    }
+
+    if (showDiscardDialog) {
+        DiscardChangesDialog(
+            onKeepEditing = { showDiscardDialog = false },
+            onDiscard = {
+                showDiscardDialog = false
+                onDismiss()
+            }
+        )
     }
 }
