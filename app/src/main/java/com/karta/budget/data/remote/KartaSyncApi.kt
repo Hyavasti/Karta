@@ -7,6 +7,7 @@ import com.karta.budget.data.remote.dto.SyncPullRequest
 import com.karta.budget.data.remote.dto.SyncPullResponse
 import com.karta.budget.data.remote.dto.SyncPushRequest
 import com.karta.budget.data.remote.dto.SyncPushResponse
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -34,6 +35,8 @@ interface KartaSyncApi {
         fun create(tokenProvider: () -> String? = { null }): KartaSyncApi {
             val client = OkHttpClient.Builder()
                 .addInterceptor(AuthInterceptor(tokenProvider))
+                .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
+                .retryOnConnectionFailure(true)
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(25, TimeUnit.SECONDS)
                 .writeTimeout(25, TimeUnit.SECONDS)

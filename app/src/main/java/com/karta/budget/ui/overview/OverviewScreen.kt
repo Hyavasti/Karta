@@ -42,6 +42,8 @@ import com.karta.budget.domain.model.TimeRangeFilter
 import com.karta.budget.ui.components.ChartFilterDropdown
 import com.karta.budget.ui.components.ExpenseDonutChart
 import com.karta.budget.ui.components.ExpenseListItem
+import com.karta.budget.ui.components.ListCardSkeleton
+import com.karta.budget.ui.components.OverviewChartSkeleton
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import com.karta.budget.ui.theme.accentColor
@@ -85,7 +87,7 @@ fun OverviewScreen(
                     }
                     when (val content = uiState.content) {
                         OverviewContentState.Loading -> item(key = "loading_chart_land") {
-                            OverviewChartPlaceholder(modifier = Modifier.padding(horizontal = 20.dp))
+                            OverviewChartSkeleton(modifier = Modifier.padding(horizontal = 20.dp))
                         }
 
                         is OverviewContentState.Error -> item(key = "error_land") {
@@ -136,7 +138,10 @@ fun OverviewScreen(
                 ) {
                     when (val content = uiState.content) {
                         OverviewContentState.Loading -> item(key = "loading_list_land") {
-                            OverviewListPlaceholder(modifier = Modifier.padding(horizontal = 20.dp))
+                            ListCardSkeleton(
+                                count = 4,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
                         }
 
                         is OverviewContentState.Error -> Unit
@@ -190,10 +195,13 @@ fun OverviewScreen(
                 when (val content = uiState.content) {
                     OverviewContentState.Loading -> {
                         item(key = "loading_chart") {
-                            OverviewChartPlaceholder(modifier = Modifier.padding(horizontal = 20.dp))
+                            OverviewChartSkeleton(modifier = Modifier.padding(horizontal = 20.dp))
                         }
                         item(key = "loading_list") {
-                            OverviewListPlaceholder(modifier = Modifier.padding(horizontal = 20.dp))
+                            ListCardSkeleton(
+                                count = 4,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
                         }
                     }
 

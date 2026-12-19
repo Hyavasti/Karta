@@ -1,9 +1,18 @@
 import { getSql } from './db';
 
-let schemaInitialized = false;
+let schemaPromise: Promise<void> | null = null;
 
-export async function ensureSchema(): Promise<void> {
-  if (schemaInitialized) return;
+export function ensureSchema(): Promise<void> {
+  if (!schemaPromise) {
+    schemaPromise = initSchema().catch((err) => {
+      schemaPromise = null;
+      throw err;
+    });
+  }
+  return schemaPromise;
+}
+
+async function initSchema(): Promise<void> {
   const sql = getSql();
 
   await sql`
@@ -132,6 +141,4 @@ export async function ensureSchema(): Promise<void> {
   await sql`CREATE INDEX IF NOT EXISTS idx_karta_expenses_sync ON karta_expenses(account_id, updated_at)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_karta_cash_sync ON karta_cash_entries(account_id, updated_at)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_karta_subs_sync ON karta_subscriptions(account_id, updated_at)`;
-
-  schemaInitialized = true;
 }

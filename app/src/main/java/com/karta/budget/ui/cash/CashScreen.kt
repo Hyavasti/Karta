@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karta.budget.data.local.entity.CashEntryEntity
 import com.karta.budget.ui.components.ExpenseListItem
+import com.karta.budget.ui.components.ListCardSkeleton
 import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
@@ -100,7 +101,11 @@ fun CashScreen(
                     contentPadding = PaddingValues(bottom = 84.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (uiState.timelineItems.isEmpty() && !uiState.isLoading) {
+                    if (uiState.isLoading) {
+                        item(key = "cash_loading_land") {
+                            ListCardSkeleton(count = 4)
+                        }
+                    } else if (uiState.timelineItems.isEmpty()) {
                         item(key = "cash_empty_land") {
                             CashEmptyState(onOpenAddCash = onOpenAddCash)
                         }
@@ -142,7 +147,11 @@ fun CashScreen(
                     )
                 }
 
-                if (uiState.timelineItems.isEmpty() && !uiState.isLoading) {
+                if (uiState.isLoading) {
+                    item(key = "cash_loading") {
+                        ListCardSkeleton(count = 4)
+                    }
+                } else if (uiState.timelineItems.isEmpty()) {
                     item(key = "cash_empty") {
                         CashEmptyState(onOpenAddCash = onOpenAddCash)
                     }

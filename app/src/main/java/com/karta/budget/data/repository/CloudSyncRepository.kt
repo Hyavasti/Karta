@@ -24,6 +24,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -48,6 +51,22 @@ class CloudSyncRepository(
 ) {
     private val autoSyncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var autoPushJob: Job? = null
+    private var backgroundPullJob: Job? = null
+
+    private val _isBackgroundPulling = MutableStateFlow(false)
+    val isBackgroundPulling: StateFlow<Boolean> = _isBackgroundPulling.asStateFlow()
+
+    fun triggerBackgroundPull() {
+        if (backgroundPullJob?.isActive == true) return
+        backgroundPullJob = autoSyncScope.launch {
+            _isBackgroundPulling.value = true
+            try {
+                restoreFromCloud()
+            } finally {
+                _isBackgroundPulling.value = false
+            }
+        }
+    }
 
     fun triggerAutoPush() {
         autoPushJob?.cancel()
@@ -65,6 +84,9 @@ class CloudSyncRepository(
     fun cancelPendingForegroundPush() {
         autoPushJob?.cancel()
         autoPushJob = null
+        backgroundPullJob?.cancel()
+        backgroundPullJob = null
+        _isBackgroundPulling.value = false
     }
 
     suspend fun backupNow(): Result<CloudSyncResult> = runCatching {

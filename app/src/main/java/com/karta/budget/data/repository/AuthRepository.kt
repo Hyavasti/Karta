@@ -44,8 +44,8 @@ class AuthRepository(
         require(normalizedUsername.length >= 2) {
             "Username must be at least 2 characters."
         }
-        require(trimmedPin.matches(Regex("^\\d{4,6}$"))) {
-            "PIN must be 4 to 6 digits."
+        require(trimmedPin.matches(Regex("^\\d{4}$"))) {
+            "PIN must be 4 digits."
         }
 
         val authResponse = try {
@@ -76,15 +76,9 @@ class AuthRepository(
             rememberMe = rememberMe
         )
 
-        val pullResult = cloudSyncRepository.restoreFromCloud()
-        if (pullResult.isFailure) {
-            preferencesRepository.clearAuthSession()
-            throw pullResult.exceptionOrNull()
-                ?: IllegalStateException("Signed in, but failed to sync your data.")
-        }
-
         CloudSyncWorker.ensurePeriodicSyncSchedule(context)
         ReminderScheduler.ensureDailyReminderSchedule(context)
+        cloudSyncRepository.triggerBackgroundPull()
 
         authResponse
     }

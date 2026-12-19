@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.karta.budget.ui.components.ProcessingStatusPill
 import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaSuccess
@@ -406,6 +407,10 @@ private fun CloudSyncSectionCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            if (state.isSyncing && state.syncActionLabel.isNotBlank()) {
+                ProcessingStatusPill(text = state.syncActionLabel)
             }
 
             Text(

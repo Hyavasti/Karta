@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val PIN_LENGTH = 4
+
 class AuthViewModel(
     private val authRepository: AuthRepository
 ) : ViewModel() {
@@ -62,7 +64,7 @@ class AuthViewModel(
     }
 
     fun onPinChange(value: String) {
-        val digitsOnly = value.filter { it.isDigit() }.take(6)
+        val digitsOnly = value.filter { it.isDigit() }.take(PIN_LENGTH)
         _uiState.update {
             it.copy(
                 pin = digitsOnly,
@@ -72,18 +74,22 @@ class AuthViewModel(
         }
     }
 
-    fun appendPinDigit(digit: Char) {
+    fun appendPinDigit(digit: Char, onAuthenticated: () -> Unit) {
         if (!digit.isDigit()) return
-        _uiState.update { state ->
-            if (state.pin.length >= 6 || state.isLoading || state.remainingLockSeconds > 0) {
-                state
-            } else {
-                state.copy(
-                    pin = state.pin + digit,
-                    pinError = null,
-                    errorMessage = null
-                )
-            }
+        val current = _uiState.value
+        if (current.pin.length >= PIN_LENGTH || current.isLoading || current.remainingLockSeconds > 0) {
+            return
+        }
+        val nextPin = current.pin + digit
+        _uiState.update {
+            it.copy(
+                pin = nextPin,
+                pinError = null,
+                errorMessage = null
+            )
+        }
+        if (nextPin.length == PIN_LENGTH && current.isQuickUnlock) {
+            submit(onAuthenticated)
         }
     }
 
@@ -102,7 +108,7 @@ class AuthViewModel(
     }
 
     fun onConfirmPinChange(value: String) {
-        val digitsOnly = value.filter { it.isDigit() }.take(6)
+        val digitsOnly = value.filter { it.isDigit() }.take(PIN_LENGTH)
         _uiState.update {
             it.copy(
                 confirmPin = digitsOnly,
@@ -153,8 +159,8 @@ class AuthViewModel(
         } else {
             null
         }
-        val pinErr = if (!current.pin.matches(Regex("^\\d{4,6}$"))) {
-            "Enter a 4–6 digit PIN"
+        val pinErr = if (!current.pin.matches(Regex("^\\d{$PIN_LENGTH}$"))) {
+            "Enter a 4-digit PIN"
         } else {
             null
         }
@@ -170,7 +176,8 @@ class AuthViewModel(
                     usernameError = usernameErr,
                     pinError = pinErr,
                     confirmPinError = confirmPinErr,
-                    errorMessage = null
+                    errorMessage = null,
+                    errorTrigger = it.errorTrigger + 1
                 )
             }
             return
@@ -180,6 +187,11 @@ class AuthViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = true,
+                    loadingStatusText = if (current.mode == AuthMode.SIGN_UP) {
+                        "Creating your account..."
+                    } else {
+                        "Signing you in..."
+                    },
                     usernameError = null,
                     pinError = null,
                     confirmPinError = null,
@@ -199,8 +211,10 @@ class AuthViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            pin = if (it.isQuickUnlock) "" else it.pin,
                             remainingLockSeconds = computeRemainingSeconds(activeUsernameFor(it)),
-                            errorMessage = null
+                            errorMessage = null,
+                            errorTrigger = it.errorTrigger + 1
                         )
                     }
                     ensureLockTickerIfNeeded()
@@ -219,17 +233,19 @@ class AuthViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        pin = if (it.isQuickUnlock && isCredentialError) "" else it.pin,
                         usernameError = when {
                             isCredentialError && !it.isQuickUnlock -> "Invalid username or PIN"
                             isUsernameTaken -> message
                             else -> null
                         },
                         pinError = when {
-                            isCredentialError && it.isQuickUnlock -> "Invalid PIN"
+                            isCredentialError && it.isQuickUnlock -> "Invalid PIN. Try again."
                             isCredentialError -> "Invalid username or PIN"
                             else -> null
                         },
-                        errorMessage = if (!isCredentialError && !isUsernameTaken) message else null
+                        errorMessage = if (!isCredentialError && !isUsernameTaken) message else null,
+                        errorTrigger = it.errorTrigger + 1
                     )
                 }
             }

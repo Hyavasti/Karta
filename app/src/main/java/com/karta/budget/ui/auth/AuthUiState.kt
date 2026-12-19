@@ -15,10 +15,12 @@ data class AuthUiState(
     val isConfirmPinVisible: Boolean = false,
     val rememberMe: Boolean = true,
     val isLoading: Boolean = false,
+    val loadingStatusText: String = "Signing you in...",
     val usernameError: String? = null,
     val pinError: String? = null,
     val confirmPinError: String? = null,
     val errorMessage: String? = null,
+    val errorTrigger: Int = 0,
     val remainingLockSeconds: Int = 0
 ) {
     val isQuickUnlock: Boolean

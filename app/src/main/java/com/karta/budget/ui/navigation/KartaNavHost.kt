@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -64,6 +65,7 @@ import com.karta.budget.ui.cards.CardsViewModel
 import com.karta.budget.ui.cash.AddCashBottomSheet
 import com.karta.budget.ui.cash.CashScreen
 import com.karta.budget.ui.cash.CashViewModel
+import com.karta.budget.ui.components.SyncingTopBanner
 import com.karta.budget.ui.overview.OverviewScreen
 import com.karta.budget.ui.overview.OverviewViewModel
 import com.karta.budget.ui.settings.SettingsScreen
@@ -117,6 +119,7 @@ fun KartaNavHost(
         currentRoute == KartaDestination.SUBSCRIPTIONS.route
 
     val configuration = LocalConfiguration.current
+    val isBackgroundSyncing by cloudSyncRepository.isBackgroundPulling.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val useRail = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -259,13 +262,20 @@ fun KartaNavHost(
                     )
                 }
 
-                NavHost(
-                    navController = navController,
-                    startDestination = KartaDestination.OVERVIEW.route,
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                 ) {
+                    SyncingTopBanner(isVisible = isBackgroundSyncing)
+
+                    NavHost(
+                        navController = navController,
+                        startDestination = KartaDestination.OVERVIEW.route,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
                     composable(KartaDestination.OVERVIEW.route) {
                         val viewModel: OverviewViewModel = viewModel(
                             factory = OverviewViewModel.provideFactory(
@@ -376,6 +386,7 @@ fun KartaNavHost(
                             onDismissSignOutDialog = settingsViewModel::dismissSignOutDialog
                         )
                     }
+                }
                 }
             }
         }

@@ -34,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (!isValidSyncPin(syncPin)) {
-      return res.status(400).json({ error: 'Sync PIN must be 4 to 6 digits' });
+      return res.status(400).json({ error: 'Sync PIN must be 4 digits' });
     }
 
     if (!mode) {

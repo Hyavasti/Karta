@@ -23,12 +23,14 @@ class SettingsViewModel(
     private val savedMessage = MutableStateFlow<String?>(null)
     private val showSignOutConfirmDialog = MutableStateFlow(false)
     private val isSyncing = MutableStateFlow(false)
+    private val syncActionLabel = MutableStateFlow("")
     private val syncStatusMessage = MutableStateFlow<String?>(null)
     private val syncErrorMessage = MutableStateFlow<String?>(null)
 
     private data class SyncUiInputs(
         val showSignOutDialog: Boolean,
         val syncing: Boolean,
+        val actionLabel: String,
         val statusMsg: String?,
         val errorMsg: String?
     )
@@ -36,10 +38,11 @@ class SettingsViewModel(
     private val syncInputsFlow = combine(
         showSignOutConfirmDialog,
         isSyncing,
+        syncActionLabel,
         syncStatusMessage,
         syncErrorMessage
-    ) { showDialog, syncing, status, error ->
-        SyncUiInputs(showDialog, syncing, status, error)
+    ) { showDialog, syncing, actionLabel, status, error ->
+        SyncUiInputs(showDialog, syncing, actionLabel, status, error)
     }
 
     val uiState: StateFlow<SettingsState> =
@@ -62,6 +65,7 @@ class SettingsViewModel(
                 hasPendingSync = prefs.hasPendingSync,
                 showSignOutConfirmDialog = syncInputs.showSignOutDialog,
                 isSyncing = syncInputs.syncing,
+                syncActionLabel = syncInputs.actionLabel,
                 syncStatusMessage = syncInputs.statusMsg,
                 syncErrorMessage = syncInputs.errorMsg
             )
@@ -118,6 +122,7 @@ class SettingsViewModel(
         if (isSyncing.value) return
         viewModelScope.launch {
             isSyncing.value = true
+            syncActionLabel.value = "Backing up..."
             syncErrorMessage.value = null
             syncStatusMessage.value = null
             cloudSyncRepository.backupNow().fold(
@@ -129,6 +134,7 @@ class SettingsViewModel(
                 }
             )
             isSyncing.value = false
+            syncActionLabel.value = ""
         }
     }
 
@@ -136,6 +142,7 @@ class SettingsViewModel(
         if (isSyncing.value) return
         viewModelScope.launch {
             isSyncing.value = true
+            syncActionLabel.value = "Restoring..."
             syncErrorMessage.value = null
             syncStatusMessage.value = null
             cloudSyncRepository.restoreFromCloud().fold(
@@ -147,6 +154,7 @@ class SettingsViewModel(
                 }
             )
             isSyncing.value = false
+            syncActionLabel.value = ""
         }
     }
 
@@ -164,9 +172,11 @@ class SettingsViewModel(
         if (isSyncing.value) return
         viewModelScope.launch {
             isSyncing.value = true
+            syncActionLabel.value = "Syncing changes..."
             syncErrorMessage.value = null
             val result = cloudSyncRepository.backupNow()
             isSyncing.value = false
+            syncActionLabel.value = ""
             result.fold(
                 onSuccess = {
                     showSignOutConfirmDialog.value = false

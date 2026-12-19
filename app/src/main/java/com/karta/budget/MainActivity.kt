@@ -127,7 +127,11 @@ class MainActivity : ComponentActivity() {
                             onModeSelected = authViewModel::selectMode,
                             onUsernameChange = authViewModel::onUsernameChange,
                             onPinChange = authViewModel::onPinChange,
-                            onPinDigitClick = authViewModel::appendPinDigit,
+                            onPinDigitClick = { digit ->
+                                authViewModel.appendPinDigit(digit) {
+                                    isUnlockedForSession = true
+                                }
+                            },
                             onPinBackspaceClick = authViewModel::backspacePin,
                             onConfirmPinChange = authViewModel::onConfirmPinChange,
                             onTogglePinVisibility = authViewModel::togglePinVisibility,
