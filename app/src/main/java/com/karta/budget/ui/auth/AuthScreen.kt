@@ -30,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -54,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -67,13 +68,17 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.karta.budget.R
-import com.karta.budget.ui.components.ProcessingStatusPill
+import com.karta.budget.ui.components.LoadingOverlay
 import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 
-private val KartaEmerald = Color(0xFF1B6B46)
-private val EmeraldErrorTint = Color(0xFFFFB4AB)
+private val AuthObsidian = Color(0xFF0F1117)
+private val AuthGlowIndigo = Color(0xFF221E38)
+private val AuthGlowTeal = Color(0xFF132632)
+private val AuthAccent = Color(0xFF3B82F6)
+private val AuthErrorOnDark = Color(0xFFFF8A80)
 
 @Composable
 fun AuthScreen(
@@ -93,27 +98,32 @@ fun AuthScreen(
 ) {
     var showHelpDialog by remember { mutableStateOf(false) }
 
-    if (state.isQuickUnlock) {
-        QuickPinUnlockLayout(
-            state = state,
-            onPinDigitClick = onPinDigitClick,
-            onPinBackspaceClick = onPinBackspaceClick,
-            onSwitchAccount = onSwitchAccount,
-            onNeedHelpClick = { showHelpDialog = true },
-            modifier = modifier
-        )
-    } else {
-        FullAuthLayout(
-            state = state,
-            onModeSelected = onModeSelected,
-            onUsernameChange = onUsernameChange,
-            onPinChange = onPinChange,
-            onConfirmPinChange = onConfirmPinChange,
-            onTogglePinVisibility = onTogglePinVisibility,
-            onToggleConfirmPinVisibility = onToggleConfirmPinVisibility,
-            onRememberMeChange = onRememberMeChange,
-            onSubmit = onSubmit,
-            modifier = modifier
+    Box(modifier = modifier.fillMaxSize()) {
+        if (state.isQuickUnlock) {
+            QuickPinUnlockLayout(
+                state = state,
+                onPinDigitClick = onPinDigitClick,
+                onPinBackspaceClick = onPinBackspaceClick,
+                onSwitchAccount = onSwitchAccount,
+                onNeedHelpClick = { showHelpDialog = true }
+            )
+        } else {
+            FullAuthLayout(
+                state = state,
+                onModeSelected = onModeSelected,
+                onUsernameChange = onUsernameChange,
+                onPinChange = onPinChange,
+                onConfirmPinChange = onConfirmPinChange,
+                onTogglePinVisibility = onTogglePinVisibility,
+                onToggleConfirmPinVisibility = onToggleConfirmPinVisibility,
+                onRememberMeChange = onRememberMeChange,
+                onSubmit = onSubmit
+            )
+        }
+
+        LoadingOverlay(
+            visible = state.isLoading,
+            message = state.loadingStatusText
         )
     }
 
@@ -130,12 +140,20 @@ fun AuthScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showHelpDialog = false }) {
-                    Text("Got it", color = KartaEmerald)
+                    Text("Got it", color = AuthAccent)
                 }
             }
         )
     }
 }
+
+private fun Modifier.obsidianHeroBackground(): Modifier = background(
+    brush = Brush.radialGradient(
+        colors = listOf(AuthGlowIndigo, AuthGlowTeal, AuthObsidian),
+        center = Offset(540f, 260f),
+        radius = 950f
+    )
+)
 
 @Composable
 private fun QuickPinUnlockLayout(
@@ -152,9 +170,9 @@ private fun QuickPinUnlockLayout(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(KartaEmerald)
+            .obsidianHeroBackground()
     ) {
-        // Top Emerald Hero (~52% height)
+        // Top Obsidian Hero (~52% height)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -164,50 +182,41 @@ private fun QuickPinUnlockLayout(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.karta_icon),
                     contentDescription = "Karta",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(16.dp))
                 )
                 Text(
                     text = "Karta",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = Color.White
                 )
             }
 
             Surface(
-                onClick = { if (!state.isLoading) onSwitchAccount() },
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                color = Color.White.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "@${state.rememberedUsername}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.SwapHoriz,
-                        contentDescription = "Switch account",
-                        tint = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Text(
+                    text = "@${state.rememberedUsername}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
 
             Column(
@@ -217,52 +226,33 @@ private fun QuickPinUnlockLayout(
                 Text(
                     text = "Enter your 4-digit PIN",
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White
+                    color = Color.White.copy(alpha = 0.92f)
                 )
 
                 PinDotIndicator(
                     pinLength = state.pin.length,
                     hasError = hasPinError,
                     isLoading = state.isLoading,
-                    errorTrigger = state.errorTrigger
+                    errorTrigger = state.errorTrigger,
+                    filledColor = Color.White,
+                    emptyBorderColor = Color.White.copy(alpha = 0.45f),
+                    errorColor = AuthErrorOnDark
                 )
 
-                when {
-                    state.isLoading -> {
-                        ProcessingStatusPill(
-                            text = state.loadingStatusText,
-                            containerColor = Color.White.copy(alpha = 0.16f),
-                            contentColor = Color.White,
-                            borderColor = Color.White.copy(alpha = 0.25f)
-                        )
-                    }
-
-                    state.remainingLockSeconds > 0 -> {
-                        Text(
-                            text = "Too many attempts. Try again in ${state.remainingLockSeconds}s",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = EmeraldErrorTint,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-
-                    state.pinError != null || state.errorMessage != null -> {
-                        Text(
-                            text = state.pinError ?: state.errorMessage.orEmpty(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = EmeraldErrorTint,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-
-                    else -> {
-                        Text(
-                            text = "Never share your PIN with anyone.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.78f),
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                if (state.remainingLockSeconds > 0) {
+                    Text(
+                        text = "Too many attempts. Try again in ${state.remainingLockSeconds}s",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AuthErrorOnDark,
+                        textAlign = TextAlign.Center
+                    )
+                } else if (state.pinError != null || state.errorMessage != null) {
+                    Text(
+                        text = state.pinError ?: state.errorMessage.orEmpty(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AuthErrorOnDark,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
@@ -323,7 +313,7 @@ private fun QuickPinUnlockLayout(
                         Text(
                             text = "Need Help?",
                             style = MaterialTheme.typography.labelLarge,
-                            color = KartaEmerald
+                            color = AuthAccent
                         )
                     }
                 }
@@ -350,29 +340,32 @@ private fun FullAuthLayout(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(KartaEmerald)
+            .obsidianHeroBackground()
             .statusBarsPadding()
             .imePadding()
     ) {
-        // Top Emerald Brand Header
+        // Top Obsidian Brand Header
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 22.dp),
+                .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.karta_icon),
                 contentDescription = "Karta",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(62.dp)
+                    .clip(RoundedCornerShape(16.dp))
             )
             Text(
                 text = "Karta",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
+                ),
                 color = Color.White
             )
             Text(
@@ -382,7 +375,7 @@ private fun FullAuthLayout(
                     "Create your 4-digit PIN"
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                color = Color.White.copy(alpha = 0.78f),
                 textAlign = TextAlign.Center
             )
         }
@@ -424,7 +417,7 @@ private fun FullAuthLayout(
                             AuthMode.entries.forEach { mode ->
                                 val isSelected = mode == state.mode
                                 val pillColor by animateColorAsState(
-                                    targetValue = if (isSelected) KartaEmerald else Color.Transparent,
+                                    targetValue = if (isSelected) AuthAccent else Color.Transparent,
                                     animationSpec = tween(durationMillis = 180),
                                     label = "auth_mode_pill"
                                 )
@@ -479,7 +472,7 @@ private fun FullAuthLayout(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = KartaEmerald,
+                            focusedBorderColor = AuthAccent,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                             errorBorderColor = KartaError,
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -535,7 +528,7 @@ private fun FullAuthLayout(
                         ),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = KartaEmerald,
+                            focusedBorderColor = AuthAccent,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                             errorBorderColor = KartaError,
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -590,7 +583,7 @@ private fun FullAuthLayout(
                             ),
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = KartaEmerald,
+                                focusedBorderColor = AuthAccent,
                                 unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                                 errorBorderColor = KartaError,
                                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -615,7 +608,7 @@ private fun FullAuthLayout(
                             onCheckedChange = onRememberMeChange,
                             enabled = !state.isLoading,
                             colors = CheckboxDefaults.colors(
-                                checkedColor = KartaEmerald,
+                                checkedColor = AuthAccent,
                                 checkmarkColor = Color.White
                             )
                         )
@@ -649,26 +642,17 @@ private fun FullAuthLayout(
                         enabled = isSubmitEnabled,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = KartaEmerald,
+                            containerColor = AuthAccent,
                             contentColor = Color.White
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
                     ) {
-                        if (state.isLoading) {
-                            ProcessingStatusPill(
-                                text = state.loadingStatusText,
-                                containerColor = Color.Transparent,
-                                contentColor = Color.White,
-                                borderColor = null
-                            )
-                        } else {
-                            Text(
-                                text = if (state.mode == AuthMode.LOGIN) "Sign In" else "Create Account",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
+                        Text(
+                            text = if (state.mode == AuthMode.LOGIN) "Sign In" else "Create Account",
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             }

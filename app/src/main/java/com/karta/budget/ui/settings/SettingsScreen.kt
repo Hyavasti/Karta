@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.karta.budget.ui.components.LoadingOverlay
 import com.karta.budget.ui.components.ProcessingStatusPill
 import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
@@ -76,9 +78,14 @@ fun SettingsScreen(
     onSyncAndSignOut: () -> Unit,
     onSignOutAnyway: () -> Unit,
     onDismissSignOutDialog: () -> Unit,
+    onClearTransientMessages: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
+
+    DisposableEffect(Unit) {
+        onDispose { onClearTransientMessages() }
+    }
 
     if (state.showSignOutConfirmDialog) {
         SignOutConfirmDialog(
@@ -89,7 +96,8 @@ fun SettingsScreen(
         )
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTwoPane = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             maxWidth >= 600.dp
 
@@ -180,6 +188,12 @@ fun SettingsScreen(
                 }
             }
         }
+        }
+
+        LoadingOverlay(
+            visible = state.isSigningOut,
+            message = state.signingOutMessage
+        )
     }
 }
 
@@ -498,7 +512,7 @@ private fun CurrencySectionCard(
             }
 
             Text(
-                text = "Selected: ${selectedCurrency.displayName} (${selectedCurrency.format(1250.0)})",
+                text = "Selected: ${selectedCurrency.displayName}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -531,9 +545,9 @@ private fun AppearanceSectionCard(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ThemeMode.entries.forEach { mode ->
                         val isSelected = mode == state.themeMode
@@ -543,15 +557,18 @@ private fun AppearanceSectionCard(
                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                             border = if (isSelected) null else BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
+                                .weight(1f)
                                 .defaultMinSize(minHeight = 40.dp)
                                 .semantics { selected = isSelected }
                         ) {
-                            Text(
-                                text = mode.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = mode.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                )
+                            }
                         }
                     }
                 }

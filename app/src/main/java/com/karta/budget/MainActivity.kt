@@ -71,12 +71,7 @@ class MainActivity : ComponentActivity() {
             val prefsOrNull by preferencesRepository.preferencesFlow
                 .collectAsStateWithLifecycle(initialValue = null)
             val prefs = prefsOrNull
-            val systemDark = isSystemInDarkTheme()
-            val isDark = when (prefs?.themeMode ?: ThemeMode.DARK) {
-                ThemeMode.DARK -> true
-                ThemeMode.LIGHT -> false
-                ThemeMode.SYSTEM -> systemDark
-            }
+            val isDark = (prefs?.themeMode ?: ThemeMode.DARK) == ThemeMode.DARK
 
             LaunchedEffect(isDark) {
                 val barStyle = if (isDark) {

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CloudSyncRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,13 +26,19 @@ class SettingsViewModel(
     private val showSignOutConfirmDialog = MutableStateFlow(false)
     private val isSyncing = MutableStateFlow(false)
     private val syncActionLabel = MutableStateFlow("")
+    private val isSigningOut = MutableStateFlow(false)
+    private val signingOutMessage = MutableStateFlow("Signing out...")
     private val syncStatusMessage = MutableStateFlow<String?>(null)
     private val syncErrorMessage = MutableStateFlow<String?>(null)
+
+    private var savedMessageDismissJob: Job? = null
 
     private data class SyncUiInputs(
         val showSignOutDialog: Boolean,
         val syncing: Boolean,
         val actionLabel: String,
+        val signingOut: Boolean,
+        val signOutMsg: String,
         val statusMsg: String?,
         val errorMsg: String?
     )
@@ -39,10 +47,20 @@ class SettingsViewModel(
         showSignOutConfirmDialog,
         isSyncing,
         syncActionLabel,
+        isSigningOut,
+        signingOutMessage,
         syncStatusMessage,
         syncErrorMessage
-    ) { showDialog, syncing, actionLabel, status, error ->
-        SyncUiInputs(showDialog, syncing, actionLabel, status, error)
+    ) { values ->
+        SyncUiInputs(
+            showSignOutDialog = values[0] as Boolean,
+            syncing = values[1] as Boolean,
+            actionLabel = values[2] as String,
+            signingOut = values[3] as Boolean,
+            signOutMsg = values[4] as String,
+            statusMsg = values[5] as String?,
+            errorMsg = values[6] as String?
+        )
     }
 
     val uiState: StateFlow<SettingsState> =
@@ -66,6 +84,8 @@ class SettingsViewModel(
                 showSignOutConfirmDialog = syncInputs.showSignOutDialog,
                 isSyncing = syncInputs.syncing,
                 syncActionLabel = syncInputs.actionLabel,
+                isSigningOut = syncInputs.signingOut,
+                signingOutMessage = syncInputs.signOutMsg,
                 syncStatusMessage = syncInputs.statusMsg,
                 syncErrorMessage = syncInputs.errorMsg
             )
@@ -110,16 +130,28 @@ class SettingsViewModel(
 
     fun saveProfile() {
         val name = usernameDraft.value ?: uiState.value.username
+        savedMessageDismissJob?.cancel()
         viewModelScope.launch {
             preferencesRepository.updateDisplayName(name)
             usernameDraft.value = null
             isEditingProfile.value = false
             savedMessage.value = "Display name updated"
+            savedMessageDismissJob = launch {
+                delay(2_500L)
+                savedMessage.value = null
+            }
         }
     }
 
+    fun clearTransientMessages() {
+        savedMessageDismissJob?.cancel()
+        savedMessage.value = null
+        syncStatusMessage.value = null
+        syncErrorMessage.value = null
+    }
+
     fun backupNow() {
-        if (isSyncing.value) return
+        if (isSyncing.value || isSigningOut.value) return
         viewModelScope.launch {
             isSyncing.value = true
             syncActionLabel.value = "Backing up..."
@@ -139,7 +171,7 @@ class SettingsViewModel(
     }
 
     fun restoreFromCloud() {
-        if (isSyncing.value) return
+        if (isSyncing.value || isSigningOut.value) return
         viewModelScope.launch {
             isSyncing.value = true
             syncActionLabel.value = "Restoring..."
@@ -159,31 +191,32 @@ class SettingsViewModel(
     }
 
     fun requestSignOut() {
+        if (isSigningOut.value) return
         if (uiState.value.hasPendingSync) {
             showSignOutConfirmDialog.value = true
         } else {
             viewModelScope.launch {
+                isSigningOut.value = true
+                signingOutMessage.value = "Signing out..."
                 authRepository.signOut()
             }
         }
     }
 
     fun syncAndSignOut() {
-        if (isSyncing.value) return
+        if (isSyncing.value || isSigningOut.value) return
+        showSignOutConfirmDialog.value = false
         viewModelScope.launch {
-            isSyncing.value = true
-            syncActionLabel.value = "Syncing changes..."
+            isSigningOut.value = true
+            signingOutMessage.value = "Syncing & signing out..."
             syncErrorMessage.value = null
             val result = cloudSyncRepository.backupNow()
-            isSyncing.value = false
-            syncActionLabel.value = ""
             result.fold(
                 onSuccess = {
-                    showSignOutConfirmDialog.value = false
                     authRepository.signOut()
                 },
                 onFailure = { error ->
-                    showSignOutConfirmDialog.value = false
+                    isSigningOut.value = false
                     syncErrorMessage.value = error.message ?: "Sync failed before sign out"
                 }
             )
@@ -191,14 +224,17 @@ class SettingsViewModel(
     }
 
     fun confirmSignOutAnyway() {
+        if (isSigningOut.value) return
         showSignOutConfirmDialog.value = false
         viewModelScope.launch {
+            isSigningOut.value = true
+            signingOutMessage.value = "Signing out..."
             authRepository.signOut()
         }
     }
 
     fun dismissSignOutDialog() {
-        if (!isSyncing.value) {
+        if (!isSyncing.value && !isSigningOut.value) {
             showSignOutConfirmDialog.value = false
         }
     }

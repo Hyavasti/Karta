@@ -383,7 +383,8 @@ fun KartaNavHost(
                             onSignOut = settingsViewModel::requestSignOut,
                             onSyncAndSignOut = settingsViewModel::syncAndSignOut,
                             onSignOutAnyway = settingsViewModel::confirmSignOutAnyway,
-                            onDismissSignOutDialog = settingsViewModel::dismissSignOutDialog
+                            onDismissSignOutDialog = settingsViewModel::dismissSignOutDialog,
+                            onClearTransientMessages = settingsViewModel::clearTransientMessages
                         )
                     }
                 }

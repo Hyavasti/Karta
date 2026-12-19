@@ -1,6 +1,7 @@
 package com.karta.budget.ui.settings
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -40,9 +41,15 @@ class UserPreferencesRepository(
     private val context: Context
 ) {
     val preferencesFlow: Flow<UserPreferences> = context.kartaPreferencesStore.data.map { prefs ->
-        val themeMode = prefs[KEY_THEME_MODE]?.let { name ->
-            ThemeMode.entries.firstOrNull { it.name == name }
-        } ?: ThemeMode.DARK
+        val themeMode = when (val savedMode = prefs[KEY_THEME_MODE]) {
+            ThemeMode.DARK.name -> ThemeMode.DARK
+            ThemeMode.LIGHT.name -> ThemeMode.LIGHT
+            "SYSTEM" -> {
+                val nightMask = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                if (nightMask == Configuration.UI_MODE_NIGHT_YES) ThemeMode.DARK else ThemeMode.LIGHT
+            }
+            else -> ThemeMode.DARK
+        }
 
         val accentColor = prefs[KEY_ACCENT_COLOR]?.let { name ->
             AppAccentColor.entries.firstOrNull { it.name == name }

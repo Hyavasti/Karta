@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.karta.budget.ExpirationDateValidationTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-19T00:22:15" hostname="JRSALUDO" time="0.006">
+<testsuite name="com.karta.budget.ExpirationDateValidationTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-19T00:40:57" hostname="JRSALUDO" time="0.006">
   <properties/>
   <testcase name="formats four raw digits as MM slash YY" classname="com.karta.budget.ExpirationDateValidationTest" time="0.004"/>
   <testcase name="validates MMYY digits with month between 01 and 12" classname="com.karta.budget.ExpirationDateValidationTest" time="0.002"/>

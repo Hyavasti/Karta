@@ -188,7 +188,7 @@ class AuthViewModel(
                 it.copy(
                     isLoading = true,
                     loadingStatusText = if (current.mode == AuthMode.SIGN_UP) {
-                        "Creating your account..."
+                        "Creating account..."
                     } else {
                         "Signing you in..."
                     },
