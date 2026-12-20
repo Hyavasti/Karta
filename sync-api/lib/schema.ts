@@ -53,6 +53,7 @@ async function initSchema(): Promise<void> {
       spending_limit DOUBLE PRECISION NOT NULL,
       accent_hex TEXT NOT NULL,
       expiration_date TEXT NOT NULL DEFAULT '',
+      card_type TEXT NOT NULL DEFAULT 'CREDIT',
       cut_off_day INTEGER NULL,
       due_day INTEGER NULL,
       updated_at BIGINT NOT NULL DEFAULT 0,
@@ -135,6 +136,7 @@ async function initSchema(): Promise<void> {
 
   await sql`
     ALTER TABLE karta_cards
+    ADD COLUMN IF NOT EXISTS card_type TEXT NOT NULL DEFAULT 'CREDIT',
     ADD COLUMN IF NOT EXISTS cut_off_day INTEGER NULL,
     ADD COLUMN IF NOT EXISTS due_day INTEGER NULL
   `;

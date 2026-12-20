@@ -76,6 +76,7 @@ object AffordabilityCalculator {
     fun calculateSafeToSpend(
         availableCash: Double,
         eWallets: List<EWalletWithSpend>,
+        cards: List<CardSummary> = emptyList(),
         subscriptions: List<SubscriptionEntity>,
         cycleType: BudgetCycleType,
         customPaydayDay: Int?,
@@ -83,8 +84,12 @@ object AffordabilityCalculator {
         zoneId: ZoneId = ZoneId.systemDefault()
     ): SafeToSpendSummary {
         val nextPayday = resolveNextPaydayDate(today, cycleType, customPaydayDay)
-        val liquidBalance = availableCash.coerceAtLeast(0.0) +
-            eWallets.sumOf { it.availableBalance.coerceAtLeast(0.0) }
+        val totalDebitCardBalances = cards
+            .filter { it.card.isDebit }
+            .sumOf { it.remainingLimit.coerceAtLeast(0.0) }
+        val liquidBalance = max(0.0, availableCash) +
+            eWallets.sumOf { it.availableBalance.coerceAtLeast(0.0) } +
+            totalDebitCardBalances
 
         val upcomingSubs = subscriptions
             .filter { !it.isDeleted }
@@ -116,7 +121,8 @@ object AffordabilityCalculator {
         cards: List<CardSummary>,
         upcomingSubscriptionsTotal: Double
     ): AffordabilitySimulationResult {
-        val cashAfter = availableCash - amount
+        val safeCash = max(0.0, availableCash)
+        val cashAfter = safeCash - amount
         val cashResult = MethodAffordability(
             id = "cash",
             label = "Cash",
@@ -125,7 +131,7 @@ object AffordabilityCalculator {
         )
 
         val eWalletResults = eWallets.map { wallet ->
-            val after = wallet.availableBalance - amount
+            val after = wallet.availableBalance.coerceAtLeast(0.0) - amount
             MethodAffordability(
                 id = "ewallet_${wallet.eWallet.id}",
                 label = wallet.eWallet.displayName(),
@@ -135,18 +141,22 @@ object AffordabilityCalculator {
         }
 
         val cardResults = cards.map { summary ->
-            val after = summary.remainingLimit - amount
+            val after = summary.remainingLimit.coerceAtLeast(0.0) - amount
             MethodAffordability(
                 id = "card_${summary.card.id}",
                 label = "${summary.card.cardName} • ${summary.card.lastFourDigits}",
                 canAfford = after >= 0.0,
                 remainingOrShortfall = kotlin.math.abs(after),
-                isCard = true
+                isCard = !summary.card.isDebit
             )
         }
 
-        val totalLiquid = availableCash.coerceAtLeast(0.0) +
-            eWallets.sumOf { it.availableBalance.coerceAtLeast(0.0) }
+        val totalDebitCardBalances = cards
+            .filter { it.card.isDebit }
+            .sumOf { it.remainingLimit.coerceAtLeast(0.0) }
+        val totalLiquid = safeCash +
+            eWallets.sumOf { it.availableBalance.coerceAtLeast(0.0) } +
+            totalDebitCardBalances
         val liquidAfterSpend = totalLiquid - amount
         val upcomingBillsShortfall = if (amount > 0.0 && upcomingSubscriptionsTotal > 0.0 && liquidAfterSpend < upcomingSubscriptionsTotal) {
             upcomingSubscriptionsTotal - liquidAfterSpend
@@ -168,7 +178,7 @@ object AffordabilityCalculator {
         today: LocalDate = LocalDate.now()
     ): CardSummary? {
         return cards
-            .filter { it.card.cutOffDay != null && it.card.cutOffDay in 1..31 && it.remainingLimit > 0.0 }
+            .filter { !it.card.isDebit && it.card.cutOffDay != null && it.card.cutOffDay in 1..31 && it.remainingLimit > 0.0 }
             .minByOrNull { summary ->
                 val cutOff = summary.card.cutOffDay!!
                 val clampedCurrent = min(cutOff, today.lengthOfMonth())

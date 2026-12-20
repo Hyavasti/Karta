@@ -61,6 +61,7 @@ fun CardsScreen(
         spendingLimit: Double,
         accentHex: String,
         expirationDate: String,
+        cardType: String,
         cutOffDay: Int?,
         dueDay: Int?
     ) -> Unit,
@@ -193,8 +194,8 @@ fun CardsScreen(
     if (showAddDialog) {
         AddCardDialog(
             onDismiss = onDismissAddDialog,
-            onConfirm = { name, digits, limit, hex, expiration, cutOffDay, dueDay ->
-                onAddCard(name, digits, limit, hex, expiration, cutOffDay, dueDay)
+            onConfirm = { name, digits, limit, hex, expiration, cardType, cutOffDay, dueDay ->
+                onAddCard(name, digits, limit, hex, expiration, cardType, cutOffDay, dueDay)
                 onDismissAddDialog()
             }
         )

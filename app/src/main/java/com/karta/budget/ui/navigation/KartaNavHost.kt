@@ -188,10 +188,12 @@ fun KartaNavHost(
                                     onClick = {
                                         navController.navigate(destination.route) {
                                             popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = destination != KartaDestination.SETTINGS
+                                                saveState = destination != KartaDestination.OVERVIEW &&
+                                                    currentRoute != KartaDestination.SETTINGS.route
                                             }
                                             launchSingleTop = true
-                                            restoreState = destination != KartaDestination.SETTINGS
+                                            restoreState = destination != KartaDestination.OVERVIEW &&
+                                                destination != KartaDestination.SETTINGS
                                         }
                                     },
                                     icon = {
@@ -251,10 +253,12 @@ fun KartaNavHost(
                                 onClick = {
                                     navController.navigate(destination.route) {
                                         popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = destination != KartaDestination.SETTINGS
+                                            saveState = destination != KartaDestination.OVERVIEW &&
+                                                currentRoute != KartaDestination.SETTINGS.route
                                         }
                                         launchSingleTop = true
-                                        restoreState = destination != KartaDestination.SETTINGS
+                                        restoreState = destination != KartaDestination.OVERVIEW &&
+                                            destination != KartaDestination.SETTINGS
                                     }
                                 },
                                 icon = {
@@ -382,6 +386,7 @@ fun KartaNavHost(
 
                         CardDetailScreen(
                             detail = detail,
+                            onUpdateDebitBalance = cardsViewModel::updateDebitCardBalance,
                             onBackClick = { navController.popBackStack() }
                         )
                     }

@@ -23,6 +23,7 @@ data class CardSyncDto(
     val spendingLimit: Double,
     val accentHex: String,
     val expirationDate: String,
+    val cardType: String = "CREDIT",
     val cutOffDay: Int? = null,
     val dueDay: Int? = null,
     val updatedAt: Long,

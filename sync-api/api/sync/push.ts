@@ -42,15 +42,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         for (const card of cards) {
           const updatedAt = Number(card.updatedAt) || now;
           const isDeleted = Boolean(card.isDeleted);
+          const cardType = card.cardType === 'DEBIT' ? 'DEBIT' : 'CREDIT';
           queries.push(
-            tx`INSERT INTO karta_cards (account_id, local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, cut_off_day, due_day, updated_at, is_deleted)
-               VALUES (${accountId}, ${card.id}, ${card.cardName}, ${card.lastFourDigits}, ${card.spendingLimit}, ${card.accentHex}, ${card.expirationDate ?? ''}, ${card.cutOffDay ?? null}, ${card.dueDay ?? null}, ${updatedAt}, ${isDeleted})
+            tx`INSERT INTO karta_cards (account_id, local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, card_type, cut_off_day, due_day, updated_at, is_deleted)
+               VALUES (${accountId}, ${card.id}, ${card.cardName}, ${card.lastFourDigits}, ${card.spendingLimit}, ${card.accentHex}, ${card.expirationDate ?? ''}, ${cardType}, ${card.cutOffDay ?? null}, ${card.dueDay ?? null}, ${updatedAt}, ${isDeleted})
                ON CONFLICT (account_id, local_id) DO UPDATE SET
                  card_name = EXCLUDED.card_name,
                  last_four_digits = EXCLUDED.last_four_digits,
                  spending_limit = EXCLUDED.spending_limit,
                  accent_hex = EXCLUDED.accent_hex,
                  expiration_date = EXCLUDED.expiration_date,
+                 card_type = EXCLUDED.card_type,
                  cut_off_day = EXCLUDED.cut_off_day,
                  due_day = EXCLUDED.due_day,
                  updated_at = EXCLUDED.updated_at,

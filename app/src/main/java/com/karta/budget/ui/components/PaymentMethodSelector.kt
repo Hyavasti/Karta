@@ -197,8 +197,9 @@ fun PaymentMethodSelector(
                 }
 
                 if (showBalance && selectedCardSummary != null) {
+                    val captionPrefix = if (selectedCardSummary.card.isDebit) "Available:" else "Remaining limit:"
                     Text(
-                        text = "Remaining limit: ${currency.format(selectedCardSummary.remainingLimit)}",
+                        text = "$captionPrefix ${currency.format(selectedCardSummary.remainingLimit)}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

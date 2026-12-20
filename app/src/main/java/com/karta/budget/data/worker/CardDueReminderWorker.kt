@@ -44,6 +44,7 @@ class CardDueReminderWorker(
         val notificationManager = NotificationManagerCompat.from(applicationContext)
 
         cards.forEach { card ->
+            if (card.isDebit) return@forEach
             val dueDay = card.dueDay ?: return@forEach
             if (dueDay !in 1..31) return@forEach
 

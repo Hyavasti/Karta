@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,25 +20,41 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.domain.model.CardDetail
+import com.karta.budget.domain.model.CardSummary
+import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.ExpenseListItem
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
+import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -50,6 +67,7 @@ private val SubscriptionDueFormatter: DateTimeFormatter =
 @Composable
 fun CardDetailScreen(
     detail: CardDetail?,
+    onUpdateDebitBalance: (CardSummary, Double) -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -92,6 +110,20 @@ fun CardDetailScreen(
                     }
                     item(key = "detail_limit_summary") {
                         CardLimitTile(summary = detail.summary, onClick = {})
+                    }
+                    if (detail.summary.card.isDebit) {
+                        item(key = "debit_balance_editor_land") {
+                            DebitBalanceEditorCard(
+                                summary = detail.summary,
+                                onSaveBalance = { newBalance ->
+                                    onUpdateDebitBalance(detail.summary, newBalance)
+                                }
+                            )
+                        }
+                    } else if (detail.summary.card.cutOffDay != null || detail.summary.card.dueDay != null) {
+                        item(key = "credit_cycle_info_land") {
+                            CreditCycleInfoCard(summary = detail.summary)
+                        }
                     }
                     item(key = "subscriptions_header") {
                         Text(
@@ -149,6 +181,21 @@ fun CardDetailScreen(
                     CardLimitTile(summary = detail.summary, onClick = {})
                 }
 
+                if (detail.summary.card.isDebit) {
+                    item(key = "debit_balance_editor") {
+                        DebitBalanceEditorCard(
+                            summary = detail.summary,
+                            onSaveBalance = { newBalance ->
+                                onUpdateDebitBalance(detail.summary, newBalance)
+                            }
+                        )
+                    }
+                } else if (detail.summary.card.cutOffDay != null || detail.summary.card.dueDay != null) {
+                    item(key = "credit_cycle_info") {
+                        CreditCycleInfoCard(summary = detail.summary)
+                    }
+                }
+
                 item(key = "subscriptions_header") {
                     Text(
                         text = "Connected Subscriptions (${detail.subscriptions.size})",
@@ -193,6 +240,192 @@ fun CardDetailScreen(
                             cardTag = cardTag
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DebitBalanceEditorCard(
+    summary: CardSummary,
+    onSaveBalance: (Double) -> Unit
+) {
+    val currency = LocalAppCurrency.current
+    val initialBalance = remember(summary.card.id, summary.remainingLimit) {
+        val safe = summary.remainingLimit.coerceAtLeast(0.0)
+        if (safe >= 1.0) BigDecimal.valueOf(safe).stripTrailingZeros().toPlainString() else ""
+    }
+    var isEditing by remember(summary.card.id) { mutableStateOf(false) }
+    var balanceInput by remember(summary.card.id, initialBalance) { mutableStateOf(initialBalance) }
+    var balanceError by remember(summary.card.id) { mutableStateOf<String?>(null) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Debit Card Balance",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Available: ${currency.format(summary.remainingLimit)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (!isEditing) {
+                    OutlinedButton(
+                        onClick = {
+                            balanceInput = initialBalance
+                            balanceError = null
+                            isEditing = true
+                        },
+                        shape = CircleShape,
+                        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.defaultMinSize(minHeight = 40.dp)
+                    ) {
+                        Text("Edit Balance", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+
+            if (isEditing) {
+                OutlinedTextField(
+                    value = balanceInput,
+                    onValueChange = { input ->
+                        balanceInput = InputSanitizers.sanitizeDecimalAmount(input)
+                        balanceError = null
+                    },
+                    label = { Text("Current Balance") },
+                    placeholder = { Text("1000.00") },
+                    prefix = {
+                        Text(
+                            text = "${currency.symbol} ",
+                            style = KartaNumericTextStyles.rowAmount,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
+                    singleLine = true,
+                    isError = balanceError != null,
+                    supportingText = balanceError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            isEditing = false
+                            balanceError = null
+                        },
+                        shape = CircleShape,
+                        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 42.dp)
+                    ) {
+                        Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Button(
+                        onClick = {
+                            val err = InputSanitizers.validateDecimalAmount(
+                                input = balanceInput,
+                                emptyMessage = "Balance is required"
+                            )
+                            if (err != null) {
+                                balanceError = err
+                                return@Button
+                            }
+                            onSaveBalance(balanceInput.toDouble())
+                            isEditing = false
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 42.dp)
+                    ) {
+                        Text("Save")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreditCycleInfoCard(summary: CardSummary) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            summary.card.cutOffDay?.let { day ->
+                Column {
+                    Text(
+                        text = "Cut-Off Day",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Day $day",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            summary.card.dueDay?.let { day ->
+                Column {
+                    Text(
+                        text = "Due Day",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Day $day",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }

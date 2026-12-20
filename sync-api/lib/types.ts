@@ -5,6 +5,7 @@ export interface CardPayload {
   spendingLimit: number;
   accentHex: string;
   expirationDate: string;
+  cardType?: string;
   cutOffDay?: number | null;
   dueDay?: number | null;
   updatedAt: number;

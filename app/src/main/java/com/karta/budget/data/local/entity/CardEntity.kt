@@ -15,8 +15,17 @@ data class CardEntity(
     val spendingLimit: Double,
     val accentHex: String,
     val expirationDate: String = "",
+    val cardType: String = TYPE_CREDIT,
     val cutOffDay: Int? = null,
     val dueDay: Int? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false
-)
+) {
+    val isDebit: Boolean
+        get() = cardType == TYPE_DEBIT
+
+    companion object {
+        const val TYPE_CREDIT = "CREDIT"
+        const val TYPE_DEBIT = "DEBIT"
+    }
+}

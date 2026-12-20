@@ -58,6 +58,7 @@ class OverviewViewModel(
         val safeToSpend = AffordabilityCalculator.calculateSafeToSpend(
             availableCash = availableCash,
             eWallets = eWallets,
+            cards = cards,
             subscriptions = subscriptions,
             cycleType = prefs.budgetCycleType,
             customPaydayDay = prefs.customPaydayDay

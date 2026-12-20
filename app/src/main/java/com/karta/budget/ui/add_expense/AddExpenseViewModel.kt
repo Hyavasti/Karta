@@ -169,7 +169,9 @@ class AddExpenseViewModel(
             }
             PaymentMethodType.CARD -> {
                 val summary = current.cardSummaries.firstOrNull { it.card.id == current.selectedCardId }
-                val label = summary?.let { "${it.card.cardName} limit" } ?: "card limit"
+                val label = summary?.let {
+                    if (it.card.isDebit) "${it.card.cardName} balance" else "${it.card.cardName} limit"
+                } ?: "card limit"
                 label to (summary?.remainingLimit ?: 0.0)
             }
             PaymentMethodType.CASH -> "Cash balance" to current.availableCashBalance

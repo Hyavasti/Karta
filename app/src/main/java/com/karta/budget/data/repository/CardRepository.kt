@@ -54,6 +54,19 @@ class CardRepository(
         return id
     }
 
+    suspend fun updateDebitDisplayedBalance(
+        summary: CardSummary,
+        newDisplayedBalance: Double
+    ) {
+        val updated = summary.card.copy(
+            spendingLimit = newDisplayedBalance + summary.totalSpent,
+            updatedAt = System.currentTimeMillis(),
+            isDeleted = false
+        )
+        cardDao.upsert(updated)
+        runCatching { onLocalMutation() }
+    }
+
     suspend fun deleteCard(cardId: Long) {
         cardDao.softDeleteById(cardId, System.currentTimeMillis())
         runCatching { onLocalMutation() }

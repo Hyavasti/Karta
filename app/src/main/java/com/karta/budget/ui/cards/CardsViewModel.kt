@@ -34,6 +34,7 @@ class CardsViewModel(
         spendingLimit: Double,
         accentHex: String,
         expirationDate: String,
+        cardType: String = CardEntity.TYPE_CREDIT,
         cutOffDay: Int? = null,
         dueDay: Int? = null
     ) {
@@ -45,10 +46,17 @@ class CardsViewModel(
                     spendingLimit = spendingLimit,
                     accentHex = accentHex,
                     expirationDate = expirationDate,
-                    cutOffDay = cutOffDay,
-                    dueDay = dueDay
+                    cardType = cardType,
+                    cutOffDay = if (cardType == CardEntity.TYPE_CREDIT) cutOffDay else null,
+                    dueDay = if (cardType == CardEntity.TYPE_CREDIT) dueDay else null
                 )
             )
+        }
+    }
+
+    fun updateDebitCardBalance(summary: CardSummary, newBalance: Double) {
+        viewModelScope.launch {
+            cardRepository.updateDebitDisplayedBalance(summary, newBalance)
         }
     }
 

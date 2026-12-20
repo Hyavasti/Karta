@@ -2,6 +2,7 @@ package com.karta.budget.ui.cards
 
 import com.karta.budget.ui.settings.LocalAppCurrency
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,15 +35,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.karta.budget.data.local.entity.CardEntity
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
@@ -66,10 +70,12 @@ fun AddCardDialog(
         spendingLimit: Double,
         accentHex: String,
         expirationDate: String,
+        cardType: String,
         cutOffDay: Int?,
         dueDay: Int?
     ) -> Unit
 ) {
+    var cardType by remember { mutableStateOf(CardEntity.TYPE_CREDIT) }
     var cardName by remember { mutableStateOf("") }
     var lastFour by remember { mutableStateOf("") }
     var expirationDigits by remember { mutableStateOf("") }
@@ -86,6 +92,7 @@ fun AddCardDialog(
     var dueError by remember { mutableStateOf<String?>(null) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
+    val isDebit = cardType == CardEntity.TYPE_DEBIT
     val isDirty = cardName.isNotBlank() ||
         lastFour.isNotBlank() ||
         expirationDigits.isNotBlank() ||
@@ -115,6 +122,47 @@ fun AddCardDialog(
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        CardEntity.TYPE_DEBIT to "Debit",
+                        CardEntity.TYPE_CREDIT to "Credit"
+                    ).forEach { (typeValue, label) ->
+                        val isSelected = cardType == typeValue
+                        Surface(
+                            onClick = {
+                                if (cardType != typeValue) {
+                                    cardType = typeValue
+                                    limitInput = ""
+                                    limitError = null
+                                    cutOffError = null
+                                    dueError = null
+                                }
+                            },
+                            shape = CircleShape,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (isSelected) null else BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 40.dp)
+                                .semantics { selected = isSelected }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
 
                 OutlinedTextField(
                     value = cardName,
@@ -198,11 +246,15 @@ fun AddCardDialog(
                 OutlinedTextField(
                     value = limitInput,
                     onValueChange = { input ->
-                        limitInput = InputSanitizers.sanitizeWholeAmount(input)
+                        limitInput = if (isDebit) {
+                            InputSanitizers.sanitizeDecimalAmount(input)
+                        } else {
+                            InputSanitizers.sanitizeWholeAmount(input)
+                        }
                         limitError = null
                     },
-                    label = { Text("Spending limit") },
-                    placeholder = { Text("1500") },
+                    label = { Text(if (isDebit) "Current Balance" else "Spending Limit") },
+                    placeholder = { Text(if (isDebit) "1000.00" else "1500") },
                     prefix = {
                         val currency = LocalAppCurrency.current
                         Text(
@@ -214,7 +266,9 @@ fun AddCardDialog(
                     singleLine = true,
                     isError = limitError != null,
                     supportingText = limitError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (isDebit) KeyboardType.Decimal else KeyboardType.Number
+                    ),
                     textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -226,55 +280,57 @@ fun AddCardDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedTextField(
-                        value = cutOffInput,
-                        onValueChange = { input ->
-                            cutOffInput = InputSanitizers.sanitizeDayOfMonth(input)
-                            cutOffError = null
-                        },
-                        label = { Text("Cut-off day") },
-                        placeholder = { Text("1–31") },
-                        singleLine = true,
-                        isError = cutOffError != null,
-                        supportingText = cutOffError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
+                AnimatedVisibility(visible = !isDebit) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = cutOffInput,
+                            onValueChange = { input ->
+                                cutOffInput = InputSanitizers.sanitizeDayOfMonth(input)
+                                cutOffError = null
+                            },
+                            label = { Text("Cut-off day") },
+                            placeholder = { Text("1–31") },
+                            singleLine = true,
+                            isError = cutOffError != null,
+                            supportingText = cutOffError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
 
-                    OutlinedTextField(
-                        value = dueInput,
-                        onValueChange = { input ->
-                            dueInput = InputSanitizers.sanitizeDayOfMonth(input)
-                            dueError = null
-                        },
-                        label = { Text("Due day") },
-                        placeholder = { Text("1–31") },
-                        singleLine = true,
-                        isError = dueError != null,
-                        supportingText = dueError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
+                        OutlinedTextField(
+                            value = dueInput,
+                            onValueChange = { input ->
+                                dueInput = InputSanitizers.sanitizeDayOfMonth(input)
+                                dueError = null
+                            },
+                            label = { Text("Due day") },
+                            placeholder = { Text("1–31") },
+                            singleLine = true,
+                            isError = dueError != null,
+                            supportingText = dueError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -332,12 +388,19 @@ fun AddCardDialog(
                             } else {
                                 null
                             }
-                            limitError = InputSanitizers.validateWholeAmount(
-                                input = limitInput,
-                                emptyMessage = "Spending limit is required"
-                            )
-                            cutOffError = InputSanitizers.validateOptionalDayOfMonth(cutOffInput)
-                            dueError = InputSanitizers.validateOptionalDayOfMonth(dueInput)
+                            limitError = if (isDebit) {
+                                InputSanitizers.validateDecimalAmount(
+                                    input = limitInput,
+                                    emptyMessage = "Balance is required"
+                                )
+                            } else {
+                                InputSanitizers.validateWholeAmount(
+                                    input = limitInput,
+                                    emptyMessage = "Spending limit is required"
+                                )
+                            }
+                            cutOffError = if (isDebit) null else InputSanitizers.validateOptionalDayOfMonth(cutOffInput)
+                            dueError = if (isDebit) null else InputSanitizers.validateOptionalDayOfMonth(dueInput)
 
                             if (
                                 nameError == null &&
@@ -347,14 +410,20 @@ fun AddCardDialog(
                                 cutOffError == null &&
                                 dueError == null
                             ) {
+                                val parsedAmount = if (isDebit) {
+                                    limitInput.toDouble()
+                                } else {
+                                    limitInput.toLong().toDouble()
+                                }
                                 onConfirm(
                                     trimmedName,
                                     lastFour,
-                                    limitInput.toLong().toDouble(),
+                                    parsedAmount,
                                     selectedHex,
                                     ExpirationDateVisualTransformation.formatMmYy(expirationDigits),
-                                    cutOffInput.toIntOrNull(),
-                                    dueInput.toIntOrNull()
+                                    cardType,
+                                    if (isDebit) null else cutOffInput.toIntOrNull(),
+                                    if (isDebit) null else dueInput.toIntOrNull()
                                 )
                             }
                         },
