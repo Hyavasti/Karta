@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -168,7 +169,7 @@ fun AddCashBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    TextButton(
+                    OutlinedButton(
                         onClick = {
                             if (isDirty) {
                                 focusManager.clearFocus()
@@ -178,11 +179,13 @@ fun AddCashBottomSheet(
                                 onDismiss()
                             }
                         },
+                        shape = CircleShape,
+                        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
                     }
 
                     Button(

@@ -49,16 +49,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.karta.budget.domain.model.ExpenseCategory
-import com.karta.budget.ui.settings.LocalAppCurrency
+import com.karta.budget.ui.components.PaymentMethodSelector
+import com.karta.budget.ui.components.PaymentMethodType
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.accentColor
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddExpenseStepTwo(
     state: AddExpenseState,
     onCategorySelected: (ExpenseCategory) -> Unit,
     onCustomCategoryChange: (String) -> Unit,
+    onPaymentTypeSelected: (PaymentMethodType) -> Unit,
     onCardSelected: (Long?) -> Unit,
     onEWalletSelected: (String?) -> Unit,
     onBackClick: () -> Unit,
@@ -116,97 +118,19 @@ fun AddExpenseStepTwo(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Payment method",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            var paymentMenuExpanded by remember { mutableStateOf(false) }
-            val selectedCard = state.availableCards.firstOrNull { it.id == state.selectedCardId }
-            val selectedWallet = state.availableEWallets.firstOrNull { it.eWallet.id == state.selectedEWalletId }
-            val selectedPaymentLabel = when {
-                selectedWallet != null -> selectedWallet.eWallet.displayName()
-                selectedCard != null -> "${selectedCard.cardName} • ${selectedCard.lastFourDigits}"
-                else -> "Cash"
-            }
-
-            ExposedDropdownMenuBox(
-                expanded = paymentMenuExpanded,
-                onExpandedChange = { paymentMenuExpanded = !paymentMenuExpanded }
-            ) {
-                OutlinedTextField(
-                    value = selectedPaymentLabel,
-                    onValueChange = {},
-                    readOnly = true,
-                    singleLine = true,
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = paymentMenuExpanded)
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                )
-
-                ExposedDropdownMenu(
-                    expanded = paymentMenuExpanded,
-                    onDismissRequest = { paymentMenuExpanded = false },
-                    containerColor = MaterialTheme.colorScheme.surface
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Cash") },
-                        onClick = {
-                            onCardSelected(null)
-                            paymentMenuExpanded = false
-                        }
-                    )
-                    state.availableCards.forEach { card ->
-                        DropdownMenuItem(
-                            text = { Text("${card.cardName} • ${card.lastFourDigits}") },
-                            onClick = {
-                                onCardSelected(card.id)
-                                paymentMenuExpanded = false
-                            }
-                        )
-                    }
-                    state.availableEWallets.forEach { walletWithSpend ->
-                        DropdownMenuItem(
-                            text = { Text(walletWithSpend.eWallet.displayName()) },
-                            onClick = {
-                                onEWalletSelected(walletWithSpend.eWallet.id)
-                                paymentMenuExpanded = false
-                            }
-                        )
-                    }
-                }
-            }
-
-            val currency = LocalAppCurrency.current
-            val balanceCaption = when {
-                selectedWallet != null -> "Available: ${currency.format(selectedWallet.availableBalance)}"
-                state.selectedCardId != null -> {
-                    val remaining = state.cardSummaries
-                        .firstOrNull { it.card.id == state.selectedCardId }
-                        ?.remainingLimit ?: 0.0
-                    "Remaining limit: ${currency.format(remaining)}"
-                }
-                else -> "Available: ${currency.format(state.availableCashBalance)}"
-            }
-            Text(
-                text = balanceCaption,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        PaymentMethodSelector(
+            selectedType = state.selectedPaymentType,
+            selectedCardId = state.selectedCardId,
+            selectedEWalletId = state.selectedEWalletId,
+            cards = state.cardSummaries,
+            eWallets = state.availableEWallets,
+            availableCashBalance = state.availableCashBalance,
+            showBalance = true,
+            errorMessage = state.paymentMethodError,
+            onTypeSelected = onPaymentTypeSelected,
+            onCardSelected = { cardId -> onCardSelected(cardId) },
+            onEWalletSelected = { eWalletId -> onEWalletSelected(eWalletId) }
+        )
 
         if (state.saveError != null) {
             Text(

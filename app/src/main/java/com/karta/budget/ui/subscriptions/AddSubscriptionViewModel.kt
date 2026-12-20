@@ -10,6 +10,7 @@ import com.karta.budget.data.repository.SubscriptionRepository
 import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.rule.SubscriptionReminderRule
 import com.karta.budget.domain.validation.InputSanitizers
+import com.karta.budget.ui.components.PaymentMethodType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,13 +33,13 @@ class AddSubscriptionViewModel(
 
     init {
         viewModelScope.launch {
-            cardRepository.observeAllCards().collect { cards ->
-                _state.update { it.copy(availableCards = cards) }
+            cardRepository.observeAllCardSummaries().collect { summaries ->
+                _state.update { it.copy(cardSummaries = summaries) }
             }
         }
         viewModelScope.launch {
-            eWalletRepository.observeAllEWallets().collect { wallets ->
-                _state.update { it.copy(availableEWallets = wallets) }
+            eWalletRepository.observeAllEWalletsWithSpend().collect { wallets ->
+                _state.update { it.copy(eWalletsWithSpend = wallets) }
             }
         }
     }
@@ -124,12 +125,37 @@ class AddSubscriptionViewModel(
         _state.update { it.copy(reminderDaysBefore = days) }
     }
 
+    fun onPaymentTypeSelected(type: PaymentMethodType) {
+        _state.update {
+            it.copy(
+                selectedPaymentType = type,
+                selectedCardId = null,
+                selectedEWalletId = null,
+                paymentMethodError = null
+            )
+        }
+    }
+
     fun onCardSelected(cardId: Long?) {
-        _state.update { it.copy(selectedCardId = cardId, selectedEWalletId = null) }
+        _state.update {
+            it.copy(
+                selectedPaymentType = if (cardId != null) PaymentMethodType.CARD else PaymentMethodType.CASH,
+                selectedCardId = cardId,
+                selectedEWalletId = null,
+                paymentMethodError = null
+            )
+        }
     }
 
     fun onEWalletSelected(eWalletId: String?) {
-        _state.update { it.copy(selectedEWalletId = eWalletId, selectedCardId = null) }
+        _state.update {
+            it.copy(
+                selectedPaymentType = if (eWalletId != null) PaymentMethodType.EWALLET else PaymentMethodType.CASH,
+                selectedEWalletId = eWalletId,
+                selectedCardId = null,
+                paymentMethodError = null
+            )
+        }
     }
 
     fun saveSubscription(onSaved: () -> Unit) {
@@ -153,12 +179,19 @@ class AddSubscriptionViewModel(
             null
         }
 
-        if (nameError != null || amountError != null || customDaysError != null) {
+        val paymentError = when {
+            current.selectedPaymentType == PaymentMethodType.CARD && current.selectedCardId == null -> "Select a card"
+            current.selectedPaymentType == PaymentMethodType.EWALLET && current.selectedEWalletId == null -> "Select an e-wallet"
+            else -> null
+        }
+
+        if (nameError != null || amountError != null || customDaysError != null || paymentError != null) {
             _state.update {
                 it.copy(
                     serviceNameError = nameError,
                     amountError = amountError,
-                    customDaysError = customDaysError
+                    customDaysError = customDaysError,
+                    paymentMethodError = paymentError
                 )
             }
             return
@@ -184,8 +217,8 @@ class AddSubscriptionViewModel(
                     )
                 )
                 _state.value = AddSubscriptionState(
-                    availableCards = current.availableCards,
-                    availableEWallets = current.availableEWallets
+                    cardSummaries = current.cardSummaries,
+                    eWalletsWithSpend = current.eWalletsWithSpend
                 )
                 onSaved()
             } catch (_: Exception) {
@@ -202,8 +235,8 @@ class AddSubscriptionViewModel(
     fun reset() {
         val current = _state.value
         _state.value = AddSubscriptionState(
-            availableCards = current.availableCards,
-            availableEWallets = current.availableEWallets
+            cardSummaries = current.cardSummaries,
+            eWalletsWithSpend = current.eWalletsWithSpend
         )
     }
 

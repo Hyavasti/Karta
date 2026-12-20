@@ -4,6 +4,7 @@ import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.CardEntity
 import com.karta.budget.domain.model.CardSummary
 import com.karta.budget.domain.model.ExpenseCategory
+import com.karta.budget.ui.components.PaymentMethodType
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -30,8 +31,10 @@ data class AddExpenseState(
     val titleError: String? = null,
     val selectedCategory: ExpenseCategory = ExpenseCategory.FOOD,
     val customCategoryInput: String = "",
+    val selectedPaymentType: PaymentMethodType = PaymentMethodType.CASH,
     val selectedCardId: Long? = null,
     val selectedEWalletId: String? = null,
+    val paymentMethodError: String? = null,
     val availableCards: List<CardEntity> = emptyList(),
     val cardSummaries: List<CardSummary> = emptyList(),
     val availableEWallets: List<EWalletWithSpend> = emptyList(),

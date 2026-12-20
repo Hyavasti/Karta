@@ -90,13 +90,14 @@ private const val CARD_DETAIL_ROUTE = "card_detail/{cardId}"
 private enum class KartaDestination(
     val route: String,
     val label: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val shortLabel: String = label
 ) {
     OVERVIEW("overview", "Overview", Icons.Outlined.DonutLarge),
     CASH("cash", "Cash", Icons.Outlined.Payments),
     EWALLETS("ewallets", "E-Wallets", Icons.Outlined.AccountBalanceWallet),
     CARDS("cards", "Cards", Icons.Outlined.CreditCard),
-    SUBSCRIPTIONS("subscriptions", "Subscriptions", Icons.Outlined.Autorenew),
+    SUBSCRIPTIONS("subscriptions", "Subscriptions", Icons.Outlined.Autorenew, "Subs"),
     SETTINGS("settings", "Settings", Icons.Outlined.Settings)
 }
 
@@ -207,14 +208,14 @@ fun KartaNavHost(
                                             else -> 10.5.sp
                                         }
                                         Text(
-                                            text = destination.label,
+                                            text = destination.shortLabel,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = labelFontSize,
-                                                letterSpacing = (-0.3).sp
+                                                letterSpacing = (-0.2).sp
                                             ),
                                             maxLines = 1,
                                             softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Clip
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(

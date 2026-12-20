@@ -28,6 +28,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.karta.budget.ui.components.DiscardChangesDialog
+import com.karta.budget.ui.components.PaymentMethodType
 import com.karta.budget.ui.overview.InsufficientFundsDialog
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 
@@ -40,6 +41,7 @@ fun AddExpenseBottomSheet(
     val isDirty = state.amountInput.isNotBlank() ||
         state.titleInput.isNotBlank() ||
         state.customCategoryInput.isNotBlank() ||
+        state.selectedPaymentType != PaymentMethodType.CASH ||
         state.selectedCardId != null ||
         state.selectedEWalletId != null
     val focusManager = LocalFocusManager.current
@@ -117,6 +119,7 @@ fun AddExpenseBottomSheet(
                                 state = state,
                                 onCategorySelected = viewModel::onCategorySelected,
                                 onCustomCategoryChange = viewModel::onCustomCategoryChange,
+                                onPaymentTypeSelected = viewModel::onPaymentTypeSelected,
                                 onCardSelected = viewModel::onCardSelected,
                                 onEWalletSelected = viewModel::onEWalletSelected,
                                 onBackClick = viewModel::backToStepOne,

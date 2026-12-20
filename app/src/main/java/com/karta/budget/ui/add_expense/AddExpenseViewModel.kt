@@ -10,6 +10,7 @@ import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.validation.InputSanitizers
+import com.karta.budget.ui.components.PaymentMethodType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -101,12 +102,40 @@ class AddExpenseViewModel(
         _state.update { it.copy(customCategoryInput = input) }
     }
 
+    fun onPaymentTypeSelected(type: PaymentMethodType) {
+        _state.update {
+            it.copy(
+                selectedPaymentType = type,
+                selectedCardId = null,
+                selectedEWalletId = null,
+                paymentMethodError = null,
+                saveError = null
+            )
+        }
+    }
+
     fun onCardSelected(cardId: Long?) {
-        _state.update { it.copy(selectedCardId = cardId, selectedEWalletId = null, saveError = null) }
+        _state.update {
+            it.copy(
+                selectedPaymentType = if (cardId != null) PaymentMethodType.CARD else PaymentMethodType.CASH,
+                selectedCardId = cardId,
+                selectedEWalletId = null,
+                paymentMethodError = null,
+                saveError = null
+            )
+        }
     }
 
     fun onEWalletSelected(eWalletId: String?) {
-        _state.update { it.copy(selectedEWalletId = eWalletId, selectedCardId = null, saveError = null) }
+        _state.update {
+            it.copy(
+                selectedPaymentType = if (eWalletId != null) PaymentMethodType.EWALLET else PaymentMethodType.CASH,
+                selectedEWalletId = eWalletId,
+                selectedCardId = null,
+                paymentMethodError = null,
+                saveError = null
+            )
+        }
     }
 
     fun dismissInsufficientFundsDialog() {
@@ -123,20 +152,27 @@ class AddExpenseViewModel(
             return
         }
 
-        val selectedCardId = current.selectedCardId
-        val selectedEWalletId = current.selectedEWalletId
-        val (paymentLabel, availableBalance) = when {
-            selectedEWalletId != null -> {
-                val wallet = current.availableEWallets.firstOrNull { it.eWallet.id == selectedEWalletId }
+        if (current.selectedPaymentType == PaymentMethodType.CARD && current.selectedCardId == null) {
+            _state.update { it.copy(paymentMethodError = "Select a card") }
+            return
+        }
+        if (current.selectedPaymentType == PaymentMethodType.EWALLET && current.selectedEWalletId == null) {
+            _state.update { it.copy(paymentMethodError = "Select an e-wallet") }
+            return
+        }
+
+        val (paymentLabel, availableBalance) = when (current.selectedPaymentType) {
+            PaymentMethodType.EWALLET -> {
+                val wallet = current.availableEWallets.firstOrNull { it.eWallet.id == current.selectedEWalletId }
                 val label = wallet?.let { "${it.eWallet.displayName()} balance" } ?: "e-wallet balance"
                 label to (wallet?.availableBalance ?: 0.0)
             }
-            selectedCardId != null -> {
-                val summary = current.cardSummaries.firstOrNull { it.card.id == selectedCardId }
+            PaymentMethodType.CARD -> {
+                val summary = current.cardSummaries.firstOrNull { it.card.id == current.selectedCardId }
                 val label = summary?.let { "${it.card.cardName} limit" } ?: "card limit"
                 label to (summary?.remainingLimit ?: 0.0)
             }
-            else -> "Cash balance" to current.availableCashBalance
+            PaymentMethodType.CASH -> "Cash balance" to current.availableCashBalance
         }
 
         if (amount > availableBalance) {

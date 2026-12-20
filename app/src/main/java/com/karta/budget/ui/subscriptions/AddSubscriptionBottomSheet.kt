@@ -77,6 +77,8 @@ import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.domain.worker.ReminderScheduler
 import com.karta.budget.ui.components.DiscardChangesDialog
+import com.karta.budget.ui.components.PaymentMethodSelector
+import com.karta.budget.ui.components.PaymentMethodType
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import java.time.Instant
@@ -111,6 +113,7 @@ fun AddSubscriptionBottomSheet(
 
     val isDirty = state.serviceNameInput.isNotBlank() ||
         state.amountInput.isNotBlank() ||
+        state.selectedPaymentType != PaymentMethodType.CASH ||
         state.selectedCardId != null ||
         state.selectedEWalletId != null ||
         state.billingCycle != BillingCycle.MONTHLY
@@ -323,80 +326,19 @@ fun AddSubscriptionBottomSheet(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Payment Method",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                var paymentMenuExpanded by remember { mutableStateOf(false) }
-                val selectedCard = state.availableCards.firstOrNull { it.id == state.selectedCardId }
-                val selectedWallet = state.availableEWallets.firstOrNull { it.id == state.selectedEWalletId }
-                val selectedPaymentLabel = when {
-                    selectedWallet != null -> selectedWallet.displayName()
-                    selectedCard != null -> "${selectedCard.cardName} • ${selectedCard.lastFourDigits}"
-                    else -> "Cash"
-                }
-
-                ExposedDropdownMenuBox(
-                    expanded = paymentMenuExpanded,
-                    onExpandedChange = { paymentMenuExpanded = !paymentMenuExpanded }
-                ) {
-                    OutlinedTextField(
-                        value = selectedPaymentLabel,
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = paymentMenuExpanded)
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                    )
-
-                    ExposedDropdownMenu(
-                        expanded = paymentMenuExpanded,
-                        onDismissRequest = { paymentMenuExpanded = false },
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Cash") },
-                            onClick = {
-                                viewModel.onCardSelected(null)
-                                paymentMenuExpanded = false
-                            }
-                        )
-                        state.availableCards.forEach { card ->
-                            DropdownMenuItem(
-                                text = { Text("${card.cardName} • ${card.lastFourDigits}") },
-                                onClick = {
-                                    viewModel.onCardSelected(card.id)
-                                    paymentMenuExpanded = false
-                                }
-                            )
-                        }
-                        state.availableEWallets.forEach { wallet ->
-                            DropdownMenuItem(
-                                text = { Text(wallet.displayName()) },
-                                onClick = {
-                                    viewModel.onEWalletSelected(wallet.id)
-                                    paymentMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+            PaymentMethodSelector(
+                selectedType = state.selectedPaymentType,
+                selectedCardId = state.selectedCardId,
+                selectedEWalletId = state.selectedEWalletId,
+                cards = state.cardSummaries,
+                eWallets = state.eWalletsWithSpend,
+                availableCashBalance = 0.0,
+                showBalance = false,
+                errorMessage = state.paymentMethodError,
+                onTypeSelected = viewModel::onPaymentTypeSelected,
+                onCardSelected = { cardId -> viewModel.onCardSelected(cardId) },
+                onEWalletSelected = { eWalletId -> viewModel.onEWalletSelected(eWalletId) }
+            )
 
             if (state.saveError != null) {
                 Text(
