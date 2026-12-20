@@ -95,7 +95,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT INTO `subscriptions` (`id`,`serviceName`,`amount`,`billingCycle`,`nextBillingTimestamp`,`reminderDaysBefore`,`cardId`,`customIntervalDays`,`updatedAt`,`isDeleted`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?)";
+        return "INSERT INTO `subscriptions` (`id`,`serviceName`,`amount`,`billingCycle`,`nextBillingTimestamp`,`reminderDaysBefore`,`cardId`,`eWalletId`,`customIntervalDays`,`updatedAt`,`isDeleted`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -117,20 +117,25 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
         } else {
           statement.bindLong(7, entity.getCardId());
         }
-        if (entity.getCustomIntervalDays() == null) {
+        if (entity.getEWalletId() == null) {
           statement.bindNull(8);
         } else {
-          statement.bindLong(8, entity.getCustomIntervalDays());
+          statement.bindString(8, entity.getEWalletId());
         }
-        statement.bindLong(9, entity.getUpdatedAt());
+        if (entity.getCustomIntervalDays() == null) {
+          statement.bindNull(9);
+        } else {
+          statement.bindLong(9, entity.getCustomIntervalDays());
+        }
+        statement.bindLong(10, entity.getUpdatedAt());
         final int _tmp_1 = entity.isDeleted() ? 1 : 0;
-        statement.bindLong(10, _tmp_1);
+        statement.bindLong(11, _tmp_1);
       }
     }, new EntityDeletionOrUpdateAdapter<SubscriptionEntity>(__db) {
       @Override
       @NonNull
       protected String createQuery() {
-        return "UPDATE `subscriptions` SET `id` = ?,`serviceName` = ?,`amount` = ?,`billingCycle` = ?,`nextBillingTimestamp` = ?,`reminderDaysBefore` = ?,`cardId` = ?,`customIntervalDays` = ?,`updatedAt` = ?,`isDeleted` = ? WHERE `id` = ?";
+        return "UPDATE `subscriptions` SET `id` = ?,`serviceName` = ?,`amount` = ?,`billingCycle` = ?,`nextBillingTimestamp` = ?,`reminderDaysBefore` = ?,`cardId` = ?,`eWalletId` = ?,`customIntervalDays` = ?,`updatedAt` = ?,`isDeleted` = ? WHERE `id` = ?";
       }
 
       @Override
@@ -152,15 +157,20 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
         } else {
           statement.bindLong(7, entity.getCardId());
         }
-        if (entity.getCustomIntervalDays() == null) {
+        if (entity.getEWalletId() == null) {
           statement.bindNull(8);
         } else {
-          statement.bindLong(8, entity.getCustomIntervalDays());
+          statement.bindString(8, entity.getEWalletId());
         }
-        statement.bindLong(9, entity.getUpdatedAt());
+        if (entity.getCustomIntervalDays() == null) {
+          statement.bindNull(9);
+        } else {
+          statement.bindLong(9, entity.getCustomIntervalDays());
+        }
+        statement.bindLong(10, entity.getUpdatedAt());
         final int _tmp_1 = entity.isDeleted() ? 1 : 0;
-        statement.bindLong(10, _tmp_1);
-        statement.bindLong(11, entity.getId());
+        statement.bindLong(11, _tmp_1);
+        statement.bindLong(12, entity.getId());
       }
     });
   }
@@ -298,6 +308,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfNextBillingTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "nextBillingTimestamp");
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -333,6 +344,12 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final Integer _tmpCustomIntervalDays;
             if (_cursor.isNull(_cursorIndexOfCustomIntervalDays)) {
               _tmpCustomIntervalDays = null;
@@ -345,7 +362,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpEWalletId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -378,6 +395,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfNextBillingTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "nextBillingTimestamp");
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -412,6 +430,12 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final Integer _tmpCustomIntervalDays;
             if (_cursor.isNull(_cursorIndexOfCustomIntervalDays)) {
               _tmpCustomIntervalDays = null;
@@ -424,7 +448,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _result = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
+            _result = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpEWalletId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
           } else {
             _result = null;
           }
@@ -454,6 +478,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfNextBillingTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "nextBillingTimestamp");
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -489,6 +514,12 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final Integer _tmpCustomIntervalDays;
             if (_cursor.isNull(_cursorIndexOfCustomIntervalDays)) {
               _tmpCustomIntervalDays = null;
@@ -501,7 +532,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpEWalletId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -540,6 +571,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfNextBillingTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "nextBillingTimestamp");
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -575,6 +607,12 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final Integer _tmpCustomIntervalDays;
             if (_cursor.isNull(_cursorIndexOfCustomIntervalDays)) {
               _tmpCustomIntervalDays = null;
@@ -587,7 +625,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpEWalletId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -626,6 +664,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfNextBillingTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "nextBillingTimestamp");
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -661,6 +700,12 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final Integer _tmpCustomIntervalDays;
             if (_cursor.isNull(_cursorIndexOfCustomIntervalDays)) {
               _tmpCustomIntervalDays = null;
@@ -673,7 +718,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpEWalletId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -718,6 +763,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
           final int _cursorIndexOfNextBillingTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "nextBillingTimestamp");
           final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -753,6 +799,12 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final Integer _tmpCustomIntervalDays;
             if (_cursor.isNull(_cursorIndexOfCustomIntervalDays)) {
               _tmpCustomIntervalDays = null;
@@ -765,7 +817,7 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpEWalletId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;

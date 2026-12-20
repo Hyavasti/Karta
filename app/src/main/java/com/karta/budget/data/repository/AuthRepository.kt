@@ -104,6 +104,7 @@ class AuthRepository(
             database.subscriptionDao().deleteAll()
             database.cashDao().deleteAll()
             database.cardDao().deleteAll()
+            database.eWalletDao().deleteAll()
         }
         preferencesRepository.clearAuthSession()
     }

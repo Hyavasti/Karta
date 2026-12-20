@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.local.entity.ExpenseEntity
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
+import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.validation.InputSanitizers
@@ -22,7 +23,8 @@ import kotlinx.coroutines.launch
 class AddExpenseViewModel(
     private val expenseRepository: ExpenseRepository,
     private val cardRepository: CardRepository,
-    private val cashRepository: CashRepository
+    private val cashRepository: CashRepository,
+    private val eWalletRepository: EWalletRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AddExpenseState())
@@ -42,6 +44,11 @@ class AddExpenseViewModel(
         viewModelScope.launch {
             cashRepository.observeAvailableCashBalance().collect { balance ->
                 _state.update { it.copy(availableCashBalance = balance) }
+            }
+        }
+        viewModelScope.launch {
+            eWalletRepository.observeAllEWalletsWithSpend().collect { wallets ->
+                _state.update { it.copy(availableEWallets = wallets) }
             }
         }
     }
@@ -95,7 +102,11 @@ class AddExpenseViewModel(
     }
 
     fun onCardSelected(cardId: Long?) {
-        _state.update { it.copy(selectedCardId = cardId, saveError = null) }
+        _state.update { it.copy(selectedCardId = cardId, selectedEWalletId = null, saveError = null) }
+    }
+
+    fun onEWalletSelected(eWalletId: String?) {
+        _state.update { it.copy(selectedEWalletId = eWalletId, selectedCardId = null, saveError = null) }
     }
 
     fun dismissInsufficientFundsDialog() {
@@ -113,12 +124,19 @@ class AddExpenseViewModel(
         }
 
         val selectedCardId = current.selectedCardId
-        val (paymentLabel, availableBalance) = if (selectedCardId == null) {
-            "Cash balance" to current.availableCashBalance
-        } else {
-            val summary = current.cardSummaries.firstOrNull { it.card.id == selectedCardId }
-            val label = summary?.let { "${it.card.cardName} limit" } ?: "card limit"
-            label to (summary?.remainingLimit ?: 0.0)
+        val selectedEWalletId = current.selectedEWalletId
+        val (paymentLabel, availableBalance) = when {
+            selectedEWalletId != null -> {
+                val wallet = current.availableEWallets.firstOrNull { it.eWallet.id == selectedEWalletId }
+                val label = wallet?.let { "${it.eWallet.displayName()} balance" } ?: "e-wallet balance"
+                label to (wallet?.availableBalance ?: 0.0)
+            }
+            selectedCardId != null -> {
+                val summary = current.cardSummaries.firstOrNull { it.card.id == selectedCardId }
+                val label = summary?.let { "${it.card.cardName} limit" } ?: "card limit"
+                label to (summary?.remainingLimit ?: 0.0)
+            }
+            else -> "Cash balance" to current.availableCashBalance
         }
 
         if (amount > availableBalance) {
@@ -160,6 +178,7 @@ class AddExpenseViewModel(
                         category = current.selectedCategory,
                         timestamp = expenseTimestamp,
                         cardId = current.selectedCardId,
+                        eWalletId = current.selectedEWalletId,
                         customCategoryLabel = customLabel
                     )
                 )
@@ -167,6 +186,7 @@ class AddExpenseViewModel(
                 _state.value = AddExpenseState(
                     availableCards = current.availableCards,
                     cardSummaries = current.cardSummaries,
+                    availableEWallets = current.availableEWallets,
                     availableCashBalance = current.availableCashBalance
                 )
                 onSaved()
@@ -186,6 +206,7 @@ class AddExpenseViewModel(
         _state.value = AddExpenseState(
             availableCards = current.availableCards,
             cardSummaries = current.cardSummaries,
+            availableEWallets = current.availableEWallets,
             availableCashBalance = current.availableCashBalance
         )
     }
@@ -194,7 +215,8 @@ class AddExpenseViewModel(
         fun provideFactory(
             expenseRepository: ExpenseRepository,
             cardRepository: CardRepository,
-            cashRepository: CashRepository
+            cashRepository: CashRepository,
+            eWalletRepository: EWalletRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -202,7 +224,8 @@ class AddExpenseViewModel(
                     return AddExpenseViewModel(
                         expenseRepository = expenseRepository,
                         cardRepository = cardRepository,
-                        cashRepository = cashRepository
+                        cashRepository = cashRepository,
+                        eWalletRepository = eWalletRepository
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

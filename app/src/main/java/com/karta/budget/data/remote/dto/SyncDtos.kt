@@ -27,6 +27,16 @@ data class CardSyncDto(
     val isDeleted: Boolean
 )
 
+data class EWalletSyncDto(
+    val id: String,
+    val provider: String,
+    val label: String?,
+    val balance: Double,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val isDeleted: Boolean
+)
+
 data class ExpenseSyncDto(
     val id: Long,
     val title: String,
@@ -34,6 +44,7 @@ data class ExpenseSyncDto(
     val category: String,
     val timestamp: Long,
     val cardId: Long?,
+    val eWalletId: String? = null,
     val customCategoryLabel: String?,
     val updatedAt: Long,
     val isDeleted: Boolean
@@ -56,6 +67,7 @@ data class SubscriptionSyncDto(
     val nextBillingTimestamp: Long,
     val reminderDaysBefore: Int,
     val cardId: Long?,
+    val eWalletId: String? = null,
     val customIntervalDays: Int?,
     val updatedAt: Long,
     val isDeleted: Boolean
@@ -63,6 +75,7 @@ data class SubscriptionSyncDto(
 
 data class SyncPushRequest(
     val cards: List<CardSyncDto>,
+    val eWallets: List<EWalletSyncDto> = emptyList(),
     val expenses: List<ExpenseSyncDto>,
     val cashEntries: List<CashEntrySyncDto>,
     val subscriptions: List<SubscriptionSyncDto>
@@ -70,6 +83,7 @@ data class SyncPushRequest(
 
 data class SyncPushCountsDto(
     val cards: Int,
+    val eWallets: Int = 0,
     val expenses: Int,
     val cashEntries: Int,
     val subscriptions: Int
@@ -88,6 +102,7 @@ data class SyncPullResponse(
     val accountId: String,
     val pulledAt: Long,
     val cards: List<CardSyncDto>,
+    val eWallets: List<EWalletSyncDto> = emptyList(),
     val expenses: List<ExpenseSyncDto>,
     val cashEntries: List<CashEntrySyncDto>,
     val subscriptions: List<SubscriptionSyncDto>

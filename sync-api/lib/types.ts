@@ -9,6 +9,16 @@ export interface CardPayload {
   isDeleted: boolean;
 }
 
+export interface EWalletPayload {
+  id: string;
+  provider: string;
+  label: string | null;
+  balance: number;
+  createdAt: number;
+  updatedAt: number;
+  isDeleted: boolean;
+}
+
 export interface ExpensePayload {
   id: number;
   title: string;
@@ -16,6 +26,7 @@ export interface ExpensePayload {
   category: string;
   timestamp: number;
   cardId: number | null;
+  eWalletId?: string | null;
   customCategoryLabel: string | null;
   updatedAt: number;
   isDeleted: boolean;
@@ -38,6 +49,7 @@ export interface SubscriptionPayload {
   nextBillingTimestamp: number;
   reminderDaysBefore: number;
   cardId: number | null;
+  eWalletId?: string | null;
   customIntervalDays: number | null;
   updatedAt: number;
   isDeleted: boolean;

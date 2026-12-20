@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.karta.budget.TimeRangeFilterTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-20T02:12:52" hostname="JRSALUDO" time="0.002">
+<testsuite name="com.karta.budget.TimeRangeFilterTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-20T02:27:45" hostname="JRSALUDO" time="0.002">
   <properties/>
   <testcase name="last 7 days filter starts six days prior at midnight" classname="com.karta.budget.TimeRangeFilterTest" time="0.001"/>
-  <testcase name="last 30 days filter crosses month boundary accurately" classname="com.karta.budget.TimeRangeFilterTest" time="0.0"/>
-  <testcase name="last 3 days filter starts two days prior at midnight" classname="com.karta.budget.TimeRangeFilterTest" time="0.001"/>
+  <testcase name="last 30 days filter crosses month boundary accurately" classname="com.karta.budget.TimeRangeFilterTest" time="0.001"/>
+  <testcase name="last 3 days filter starts two days prior at midnight" classname="com.karta.budget.TimeRangeFilterTest" time="0.0"/>
   <testcase name="today filter starts at midnight of current day" classname="com.karta.budget.TimeRangeFilterTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

@@ -126,7 +126,9 @@ fun SubscriptionsScreen(
                     items = uiState.subscriptions,
                     key = { sub -> sub.id }
                 ) { subscription ->
-                    val cardTag = subscription.cardId?.let { id ->
+                    val cardTag = subscription.eWalletId?.let { id ->
+                        uiState.eWalletTagsById[id]
+                    } ?: subscription.cardId?.let { id ->
                         uiState.cardTagsById[id]
                     } ?: "Cash"
 
@@ -142,7 +144,9 @@ fun SubscriptionsScreen(
     }
 
     selectedSubscription?.let { subscription ->
-        val paymentMethodLabel = subscription.cardId?.let { id ->
+        val paymentMethodLabel = subscription.eWalletId?.let { id ->
+            uiState.eWalletTagsById[id]
+        } ?: subscription.cardId?.let { id ->
             uiState.cardTagsById[id]
         } ?: "Cash"
         SubscriptionDetailSheet(

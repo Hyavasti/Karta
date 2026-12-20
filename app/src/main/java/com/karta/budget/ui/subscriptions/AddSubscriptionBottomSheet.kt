@@ -112,6 +112,7 @@ fun AddSubscriptionBottomSheet(
     val isDirty = state.serviceNameInput.isNotBlank() ||
         state.amountInput.isNotBlank() ||
         state.selectedCardId != null ||
+        state.selectedEWalletId != null ||
         state.billingCycle != BillingCycle.MONTHLY
 
     val zone = ZoneId.systemDefault()
@@ -330,7 +331,12 @@ fun AddSubscriptionBottomSheet(
                 )
                 var paymentMenuExpanded by remember { mutableStateOf(false) }
                 val selectedCard = state.availableCards.firstOrNull { it.id == state.selectedCardId }
-                val selectedPaymentLabel = selectedCard?.let { "${it.cardName} • ${it.lastFourDigits}" } ?: "Cash"
+                val selectedWallet = state.availableEWallets.firstOrNull { it.id == state.selectedEWalletId }
+                val selectedPaymentLabel = when {
+                    selectedWallet != null -> selectedWallet.displayName()
+                    selectedCard != null -> "${selectedCard.cardName} • ${selectedCard.lastFourDigits}"
+                    else -> "Cash"
+                }
 
                 ExposedDropdownMenuBox(
                     expanded = paymentMenuExpanded,
@@ -375,6 +381,15 @@ fun AddSubscriptionBottomSheet(
                                 text = { Text("${card.cardName} • ${card.lastFourDigits}") },
                                 onClick = {
                                     viewModel.onCardSelected(card.id)
+                                    paymentMenuExpanded = false
+                                }
+                            )
+                        }
+                        state.availableEWallets.forEach { wallet ->
+                            DropdownMenuItem(
+                                text = { Text(wallet.displayName()) },
+                                onClick = {
+                                    viewModel.onEWalletSelected(wallet.id)
                                     paymentMenuExpanded = false
                                 }
                             )

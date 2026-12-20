@@ -5,6 +5,7 @@ import { authenticateRequest } from '../../lib/session';
 import type {
   CardPayload,
   CashEntryPayload,
+  EWalletPayload,
   ExpensePayload,
   SubscriptionPayload
 } from '../../lib/types';
@@ -25,6 +26,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const accountId = session.userId;
     const cards: CardPayload[] = Array.isArray(req.body?.cards) ? req.body.cards : [];
+    const eWallets: EWalletPayload[] = Array.isArray(req.body?.eWallets) ? req.body.eWallets : [];
     const expenses: ExpensePayload[] = Array.isArray(req.body?.expenses) ? req.body.expenses : [];
     const cashEntries: CashEntryPayload[] = Array.isArray(req.body?.cashEntries) ? req.body.cashEntries : [];
     const subscriptions: SubscriptionPayload[] = Array.isArray(req.body?.subscriptions) ? req.body.subscriptions : [];
@@ -32,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const sql = getSql();
     const now = Date.now();
 
-    if (cards.length > 0 || expenses.length > 0 || cashEntries.length > 0 || subscriptions.length > 0) {
+    if (cards.length > 0 || eWallets.length > 0 || expenses.length > 0 || cashEntries.length > 0 || subscriptions.length > 0) {
       await sql.transaction((tx) => {
         const queries = [];
 
@@ -55,19 +57,38 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           );
         }
 
-        // 2. Child table: karta_expenses
+        // 2. Parent table: karta_ewallets
+        for (const wallet of eWallets) {
+          const createdAt = Number(wallet.createdAt) || now;
+          const updatedAt = Number(wallet.updatedAt) || now;
+          const isDeleted = Boolean(wallet.isDeleted);
+          queries.push(
+            tx`INSERT INTO karta_ewallets (account_id, id, provider, label, balance, created_at, updated_at, is_deleted)
+               VALUES (${accountId}, ${wallet.id}, ${wallet.provider}, ${wallet.label ?? null}, ${wallet.balance}, ${createdAt}, ${updatedAt}, ${isDeleted})
+               ON CONFLICT (account_id, id) DO UPDATE SET
+                 provider = EXCLUDED.provider,
+                 label = EXCLUDED.label,
+                 balance = EXCLUDED.balance,
+                 updated_at = EXCLUDED.updated_at,
+                 is_deleted = EXCLUDED.is_deleted
+               WHERE EXCLUDED.updated_at > karta_ewallets.updated_at`
+          );
+        }
+
+        // 3. Child table: karta_expenses
         for (const expense of expenses) {
           const updatedAt = Number(expense.updatedAt) || now;
           const isDeleted = Boolean(expense.isDeleted);
           queries.push(
-            tx`INSERT INTO karta_expenses (account_id, local_id, title, amount, category, timestamp, card_id, custom_category_label, updated_at, is_deleted)
-               VALUES (${accountId}, ${expense.id}, ${expense.title}, ${expense.amount}, ${expense.category}, ${expense.timestamp}, ${expense.cardId ?? null}, ${expense.customCategoryLabel ?? null}, ${updatedAt}, ${isDeleted})
+            tx`INSERT INTO karta_expenses (account_id, local_id, title, amount, category, timestamp, card_id, ewallet_id, custom_category_label, updated_at, is_deleted)
+               VALUES (${accountId}, ${expense.id}, ${expense.title}, ${expense.amount}, ${expense.category}, ${expense.timestamp}, ${expense.cardId ?? null}, ${expense.eWalletId ?? null}, ${expense.customCategoryLabel ?? null}, ${updatedAt}, ${isDeleted})
                ON CONFLICT (account_id, local_id) DO UPDATE SET
                  title = EXCLUDED.title,
                  amount = EXCLUDED.amount,
                  category = EXCLUDED.category,
                  timestamp = EXCLUDED.timestamp,
                  card_id = EXCLUDED.card_id,
+                 ewallet_id = EXCLUDED.ewallet_id,
                  custom_category_label = EXCLUDED.custom_category_label,
                  updated_at = EXCLUDED.updated_at,
                  is_deleted = EXCLUDED.is_deleted
@@ -92,13 +113,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           );
         }
 
-        // 4. Child table: karta_subscriptions
+        // 5. Child table: karta_subscriptions
         for (const sub of subscriptions) {
           const updatedAt = Number(sub.updatedAt) || now;
           const isDeleted = Boolean(sub.isDeleted);
           queries.push(
-            tx`INSERT INTO karta_subscriptions (account_id, local_id, service_name, amount, billing_cycle, next_billing_timestamp, reminder_days_before, card_id, custom_interval_days, updated_at, is_deleted)
-               VALUES (${accountId}, ${sub.id}, ${sub.serviceName}, ${sub.amount}, ${sub.billingCycle}, ${sub.nextBillingTimestamp}, ${sub.reminderDaysBefore}, ${sub.cardId ?? null}, ${sub.customIntervalDays ?? null}, ${updatedAt}, ${isDeleted})
+            tx`INSERT INTO karta_subscriptions (account_id, local_id, service_name, amount, billing_cycle, next_billing_timestamp, reminder_days_before, card_id, ewallet_id, custom_interval_days, updated_at, is_deleted)
+               VALUES (${accountId}, ${sub.id}, ${sub.serviceName}, ${sub.amount}, ${sub.billingCycle}, ${sub.nextBillingTimestamp}, ${sub.reminderDaysBefore}, ${sub.cardId ?? null}, ${sub.eWalletId ?? null}, ${sub.customIntervalDays ?? null}, ${updatedAt}, ${isDeleted})
                ON CONFLICT (account_id, local_id) DO UPDATE SET
                  service_name = EXCLUDED.service_name,
                  amount = EXCLUDED.amount,
@@ -106,6 +127,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                  next_billing_timestamp = EXCLUDED.next_billing_timestamp,
                  reminder_days_before = EXCLUDED.reminder_days_before,
                  card_id = EXCLUDED.card_id,
+                 ewallet_id = EXCLUDED.ewallet_id,
                  custom_interval_days = EXCLUDED.custom_interval_days,
                  updated_at = EXCLUDED.updated_at,
                  is_deleted = EXCLUDED.is_deleted
@@ -121,6 +143,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       syncedAt: now,
       counts: {
         cards: cards.length,
+        eWallets: eWallets.length,
         expenses: expenses.length,
         cashEntries: cashEntries.length,
         subscriptions: subscriptions.length

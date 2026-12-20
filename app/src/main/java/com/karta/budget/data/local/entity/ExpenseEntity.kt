@@ -18,10 +18,17 @@ import com.karta.budget.domain.model.ExpenseCategory
             parentColumns = ["id"],
             childColumns = ["cardId"],
             onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = EWalletEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["eWalletId"],
+            onDelete = ForeignKey.SET_NULL
         )
     ],
     indices = [
         Index(value = ["cardId"]),
+        Index(value = ["eWalletId"]),
         Index(value = ["timestamp"]),
         Index(value = ["category"])
     ]
@@ -34,6 +41,7 @@ data class ExpenseEntity(
     val category: ExpenseCategory,
     val timestamp: Long,
     val cardId: Long? = null,
+    val eWalletId: String? = null,
     val customCategoryLabel: String? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false

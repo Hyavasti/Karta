@@ -40,7 +40,8 @@ fun AddExpenseBottomSheet(
     val isDirty = state.amountInput.isNotBlank() ||
         state.titleInput.isNotBlank() ||
         state.customCategoryInput.isNotBlank() ||
-        state.selectedCardId != null
+        state.selectedCardId != null ||
+        state.selectedEWalletId != null
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var showDiscardDialog by remember { mutableStateOf(false) }
@@ -117,6 +118,7 @@ fun AddExpenseBottomSheet(
                                 onCategorySelected = viewModel::onCategorySelected,
                                 onCustomCategoryChange = viewModel::onCustomCategoryChange,
                                 onCardSelected = viewModel::onCardSelected,
+                                onEWalletSelected = viewModel::onEWalletSelected,
                                 onBackClick = viewModel::backToStepOne,
                                 onSaveClick = {
                                     viewModel.saveExpense {

@@ -1,5 +1,6 @@
 package com.karta.budget.ui.add_expense
 
+import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.CardEntity
 import com.karta.budget.domain.model.CardSummary
 import com.karta.budget.domain.model.ExpenseCategory
@@ -30,8 +31,10 @@ data class AddExpenseState(
     val selectedCategory: ExpenseCategory = ExpenseCategory.FOOD,
     val customCategoryInput: String = "",
     val selectedCardId: Long? = null,
+    val selectedEWalletId: String? = null,
     val availableCards: List<CardEntity> = emptyList(),
     val cardSummaries: List<CardSummary> = emptyList(),
+    val availableEWallets: List<EWalletWithSpend> = emptyList(),
     val availableCashBalance: Double = 0.0,
     val insufficientFundsInfo: InsufficientFundsInfo? = null,
     val isSaving: Boolean = false,

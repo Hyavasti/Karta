@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.data.repository.CardRepository
+import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.SubscriptionRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,23 +15,29 @@ import kotlinx.coroutines.launch
 
 data class SubscriptionsUiState(
     val subscriptions: List<SubscriptionEntity> = emptyList(),
-    val cardTagsById: Map<Long, String> = emptyMap()
+    val cardTagsById: Map<Long, String> = emptyMap(),
+    val eWalletTagsById: Map<String, String> = emptyMap()
 )
 
 class SubscriptionsViewModel(
     private val subscriptionRepository: SubscriptionRepository,
-    cardRepository: CardRepository
+    cardRepository: CardRepository,
+    eWalletRepository: EWalletRepository
 ) : ViewModel() {
 
     val uiState: StateFlow<SubscriptionsUiState> =
         combine(
             subscriptionRepository.observeAllSubscriptions(),
-            cardRepository.observeAllCards()
-        ) { subscriptions, cards ->
+            cardRepository.observeAllCards(),
+            eWalletRepository.observeAllEWallets()
+        ) { subscriptions, cards, eWallets ->
             SubscriptionsUiState(
                 subscriptions = subscriptions,
                 cardTagsById = cards.associate { card ->
                     card.id to "${card.cardName} • ${card.lastFourDigits}"
+                },
+                eWalletTagsById = eWallets.associate { wallet ->
+                    wallet.id to wallet.displayName()
                 }
             )
         }.stateIn(
@@ -54,14 +61,16 @@ class SubscriptionsViewModel(
     companion object {
         fun provideFactory(
             subscriptionRepository: SubscriptionRepository,
-            cardRepository: CardRepository
+            cardRepository: CardRepository,
+            eWalletRepository: EWalletRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(SubscriptionsViewModel::class.java)) {
                     return SubscriptionsViewModel(
                         subscriptionRepository = subscriptionRepository,
-                        cardRepository = cardRepository
+                        cardRepository = cardRepository,
+                        eWalletRepository = eWalletRepository
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

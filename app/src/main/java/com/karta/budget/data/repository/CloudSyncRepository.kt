@@ -6,11 +6,13 @@ import com.google.gson.JsonParser
 import com.karta.budget.data.local.AppDatabase
 import com.karta.budget.data.local.entity.CardEntity
 import com.karta.budget.data.local.entity.CashEntryEntity
+import com.karta.budget.data.local.entity.EWalletEntity
 import com.karta.budget.data.local.entity.ExpenseEntity
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.data.remote.KartaSyncApi
 import com.karta.budget.data.remote.dto.CardSyncDto
 import com.karta.budget.data.remote.dto.CashEntrySyncDto
+import com.karta.budget.data.remote.dto.EWalletSyncDto
 import com.karta.budget.data.remote.dto.ExpenseSyncDto
 import com.karta.budget.data.remote.dto.SubscriptionSyncDto
 import com.karta.budget.data.remote.dto.SyncPullRequest
@@ -98,6 +100,7 @@ class CloudSyncRepository(
         }
 
         val cards = database.cardDao().getAllForSync()
+        val eWallets = database.eWalletDao().getAllForSync()
         val expenses = database.expenseDao().getAllForSync()
         val cashEntries = database.cashDao().getAllForSync()
         val subscriptions = database.subscriptionDao().getAllForSync()
@@ -106,6 +109,7 @@ class CloudSyncRepository(
             api.push(
                 SyncPushRequest(
                     cards = cards.map { it.toDto() },
+                    eWallets = eWallets.map { it.toDto() },
                     expenses = expenses.map { it.toDto() },
                     cashEntries = cashEntries.map { it.toDto() },
                     subscriptions = subscriptions.map { it.toDto() }
@@ -122,6 +126,7 @@ class CloudSyncRepository(
         preferencesRepository.markPushSucceeded(response.syncedAt)
 
         val totalRecords = response.counts.cards +
+            response.counts.eWallets +
             response.counts.expenses +
             response.counts.cashEntries +
             response.counts.subscriptions
@@ -155,6 +160,12 @@ class CloudSyncRepository(
                     database.cardDao().upsert(dto.toEntity())
                 }
             }
+            pulled.eWallets.orEmpty().forEach { dto ->
+                val local = database.eWalletDao().getById(dto.id)
+                if (local == null || dto.updatedAt >= local.updatedAt) {
+                    database.eWalletDao().upsert(dto.toEntity())
+                }
+            }
             pulled.expenses.forEach { dto ->
                 val local = database.expenseDao().getById(dto.id)
                 if (local == null || dto.updatedAt >= local.updatedAt) {
@@ -178,6 +189,7 @@ class CloudSyncRepository(
         preferencesRepository.markPullSucceeded(pulled.pulledAt)
 
         val totalRecords = pulled.cards.size +
+            pulled.eWallets.orEmpty().size +
             pulled.expenses.size +
             pulled.cashEntries.size +
             pulled.subscriptions.size
@@ -205,6 +217,16 @@ class CloudSyncRepository(
         isDeleted = isDeleted
     )
 
+    private fun EWalletEntity.toDto() = EWalletSyncDto(
+        id = id,
+        provider = provider,
+        label = label,
+        balance = balance,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
+    )
+
     private fun ExpenseEntity.toDto() = ExpenseSyncDto(
         id = id,
         title = title,
@@ -212,6 +234,7 @@ class CloudSyncRepository(
         category = category.name,
         timestamp = timestamp,
         cardId = cardId,
+        eWalletId = eWalletId,
         customCategoryLabel = customCategoryLabel,
         updatedAt = updatedAt,
         isDeleted = isDeleted
@@ -234,6 +257,7 @@ class CloudSyncRepository(
         nextBillingTimestamp = nextBillingTimestamp,
         reminderDaysBefore = reminderDaysBefore,
         cardId = cardId,
+        eWalletId = eWalletId,
         customIntervalDays = customIntervalDays,
         updatedAt = updatedAt,
         isDeleted = isDeleted
@@ -250,6 +274,16 @@ class CloudSyncRepository(
         isDeleted = isDeleted
     )
 
+    private fun EWalletSyncDto.toEntity() = EWalletEntity(
+        id = id,
+        provider = provider,
+        label = label,
+        balance = balance,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
+    )
+
     private fun ExpenseSyncDto.toEntity() = ExpenseEntity(
         id = id,
         title = title,
@@ -257,6 +291,7 @@ class CloudSyncRepository(
         category = ExpenseCategory.entries.firstOrNull { it.name == category } ?: ExpenseCategory.OTHER,
         timestamp = timestamp,
         cardId = cardId,
+        eWalletId = eWalletId,
         customCategoryLabel = customCategoryLabel,
         updatedAt = updatedAt,
         isDeleted = isDeleted
@@ -279,6 +314,7 @@ class CloudSyncRepository(
         nextBillingTimestamp = nextBillingTimestamp,
         reminderDaysBefore = reminderDaysBefore,
         cardId = cardId,
+        eWalletId = eWalletId,
         customIntervalDays = customIntervalDays,
         updatedAt = updatedAt,
         isDeleted = isDeleted

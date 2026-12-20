@@ -24,13 +24,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,13 +53,14 @@ import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.accentColor
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AddExpenseStepTwo(
     state: AddExpenseState,
     onCategorySelected: (ExpenseCategory) -> Unit,
     onCustomCategoryChange: (String) -> Unit,
     onCardSelected: (Long?) -> Unit,
+    onEWalletSelected: (String?) -> Unit,
     onBackClick: () -> Unit,
     onSaveClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -112,34 +122,84 @@ fun AddExpenseStepTwo(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            var paymentMenuExpanded by remember { mutableStateOf(false) }
+            val selectedCard = state.availableCards.firstOrNull { it.id == state.selectedCardId }
+            val selectedWallet = state.availableEWallets.firstOrNull { it.eWallet.id == state.selectedEWalletId }
+            val selectedPaymentLabel = when {
+                selectedWallet != null -> selectedWallet.eWallet.displayName()
+                selectedCard != null -> "${selectedCard.cardName} • ${selectedCard.lastFourDigits}"
+                else -> "Cash"
+            }
+
+            ExposedDropdownMenuBox(
+                expanded = paymentMenuExpanded,
+                onExpandedChange = { paymentMenuExpanded = !paymentMenuExpanded }
             ) {
-                SelectablePill(
-                    label = "Cash",
-                    dotColor = null,
-                    isSelected = state.selectedCardId == null,
-                    onClick = { onCardSelected(null) }
+                OutlinedTextField(
+                    value = selectedPaymentLabel,
+                    onValueChange = {},
+                    readOnly = true,
+                    singleLine = true,
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = paymentMenuExpanded)
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                 )
-                state.availableCards.forEach { card ->
-                    SelectablePill(
-                        label = "${card.cardName} • ${card.lastFourDigits}",
-                        dotColor = null,
-                        isSelected = state.selectedCardId == card.id,
-                        onClick = { onCardSelected(card.id) }
+
+                ExposedDropdownMenu(
+                    expanded = paymentMenuExpanded,
+                    onDismissRequest = { paymentMenuExpanded = false },
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Cash") },
+                        onClick = {
+                            onCardSelected(null)
+                            paymentMenuExpanded = false
+                        }
                     )
+                    state.availableCards.forEach { card ->
+                        DropdownMenuItem(
+                            text = { Text("${card.cardName} • ${card.lastFourDigits}") },
+                            onClick = {
+                                onCardSelected(card.id)
+                                paymentMenuExpanded = false
+                            }
+                        )
+                    }
+                    state.availableEWallets.forEach { walletWithSpend ->
+                        DropdownMenuItem(
+                            text = { Text(walletWithSpend.eWallet.displayName()) },
+                            onClick = {
+                                onEWalletSelected(walletWithSpend.eWallet.id)
+                                paymentMenuExpanded = false
+                            }
+                        )
+                    }
                 }
             }
 
             val currency = LocalAppCurrency.current
-            val balanceCaption = if (state.selectedCardId == null) {
-                "Available: ${currency.format(state.availableCashBalance)}"
-            } else {
-                val remaining = state.cardSummaries
-                    .firstOrNull { it.card.id == state.selectedCardId }
-                    ?.remainingLimit ?: 0.0
-                "Remaining limit: ${currency.format(remaining)}"
+            val balanceCaption = when {
+                selectedWallet != null -> "Available: ${currency.format(selectedWallet.availableBalance)}"
+                state.selectedCardId != null -> {
+                    val remaining = state.cardSummaries
+                        .firstOrNull { it.card.id == state.selectedCardId }
+                        ?.remainingLimit ?: 0.0
+                    "Remaining limit: ${currency.format(remaining)}"
+                }
+                else -> "Available: ${currency.format(state.availableCashBalance)}"
             }
             Text(
                 text = balanceCaption,

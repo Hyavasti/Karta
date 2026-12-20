@@ -96,7 +96,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT INTO `expenses` (`id`,`title`,`amount`,`category`,`timestamp`,`cardId`,`customCategoryLabel`,`updatedAt`,`isDeleted`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?)";
+        return "INSERT INTO `expenses` (`id`,`title`,`amount`,`category`,`timestamp`,`cardId`,`eWalletId`,`customCategoryLabel`,`updatedAt`,`isDeleted`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -117,20 +117,25 @@ public final class ExpenseDao_Impl implements ExpenseDao {
         } else {
           statement.bindLong(6, entity.getCardId());
         }
-        if (entity.getCustomCategoryLabel() == null) {
+        if (entity.getEWalletId() == null) {
           statement.bindNull(7);
         } else {
-          statement.bindString(7, entity.getCustomCategoryLabel());
+          statement.bindString(7, entity.getEWalletId());
         }
-        statement.bindLong(8, entity.getUpdatedAt());
+        if (entity.getCustomCategoryLabel() == null) {
+          statement.bindNull(8);
+        } else {
+          statement.bindString(8, entity.getCustomCategoryLabel());
+        }
+        statement.bindLong(9, entity.getUpdatedAt());
         final int _tmp_1 = entity.isDeleted() ? 1 : 0;
-        statement.bindLong(9, _tmp_1);
+        statement.bindLong(10, _tmp_1);
       }
     }, new EntityDeletionOrUpdateAdapter<ExpenseEntity>(__db) {
       @Override
       @NonNull
       protected String createQuery() {
-        return "UPDATE `expenses` SET `id` = ?,`title` = ?,`amount` = ?,`category` = ?,`timestamp` = ?,`cardId` = ?,`customCategoryLabel` = ?,`updatedAt` = ?,`isDeleted` = ? WHERE `id` = ?";
+        return "UPDATE `expenses` SET `id` = ?,`title` = ?,`amount` = ?,`category` = ?,`timestamp` = ?,`cardId` = ?,`eWalletId` = ?,`customCategoryLabel` = ?,`updatedAt` = ?,`isDeleted` = ? WHERE `id` = ?";
       }
 
       @Override
@@ -151,15 +156,20 @@ public final class ExpenseDao_Impl implements ExpenseDao {
         } else {
           statement.bindLong(6, entity.getCardId());
         }
-        if (entity.getCustomCategoryLabel() == null) {
+        if (entity.getEWalletId() == null) {
           statement.bindNull(7);
         } else {
-          statement.bindString(7, entity.getCustomCategoryLabel());
+          statement.bindString(7, entity.getEWalletId());
         }
-        statement.bindLong(8, entity.getUpdatedAt());
+        if (entity.getCustomCategoryLabel() == null) {
+          statement.bindNull(8);
+        } else {
+          statement.bindString(8, entity.getCustomCategoryLabel());
+        }
+        statement.bindLong(9, entity.getUpdatedAt());
         final int _tmp_1 = entity.isDeleted() ? 1 : 0;
-        statement.bindLong(9, _tmp_1);
-        statement.bindLong(10, entity.getId());
+        statement.bindLong(10, _tmp_1);
+        statement.bindLong(11, entity.getId());
       }
     });
   }
@@ -293,6 +303,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
           final int _cursorIndexOfCategory = CursorUtil.getColumnIndexOrThrow(_cursor, "category");
           final int _cursorIndexOfTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "timestamp");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomCategoryLabel = CursorUtil.getColumnIndexOrThrow(_cursor, "customCategoryLabel");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -326,6 +337,12 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final String _tmpCustomCategoryLabel;
             if (_cursor.isNull(_cursorIndexOfCustomCategoryLabel)) {
               _tmpCustomCategoryLabel = null;
@@ -338,7 +355,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _item = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpEWalletId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -370,6 +387,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
           final int _cursorIndexOfCategory = CursorUtil.getColumnIndexOrThrow(_cursor, "category");
           final int _cursorIndexOfTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "timestamp");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomCategoryLabel = CursorUtil.getColumnIndexOrThrow(_cursor, "customCategoryLabel");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -402,6 +420,12 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final String _tmpCustomCategoryLabel;
             if (_cursor.isNull(_cursorIndexOfCustomCategoryLabel)) {
               _tmpCustomCategoryLabel = null;
@@ -414,7 +438,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _result = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
+            _result = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpEWalletId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
           } else {
             _result = null;
           }
@@ -571,6 +595,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
           final int _cursorIndexOfCategory = CursorUtil.getColumnIndexOrThrow(_cursor, "category");
           final int _cursorIndexOfTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "timestamp");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomCategoryLabel = CursorUtil.getColumnIndexOrThrow(_cursor, "customCategoryLabel");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -604,6 +629,12 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final String _tmpCustomCategoryLabel;
             if (_cursor.isNull(_cursorIndexOfCustomCategoryLabel)) {
               _tmpCustomCategoryLabel = null;
@@ -616,7 +647,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             final int _tmp_4;
             _tmp_4 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_4 != 0;
-            _item = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpEWalletId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -693,6 +724,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
           final int _cursorIndexOfCategory = CursorUtil.getColumnIndexOrThrow(_cursor, "category");
           final int _cursorIndexOfTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "timestamp");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomCategoryLabel = CursorUtil.getColumnIndexOrThrow(_cursor, "customCategoryLabel");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -726,6 +758,12 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final String _tmpCustomCategoryLabel;
             if (_cursor.isNull(_cursorIndexOfCustomCategoryLabel)) {
               _tmpCustomCategoryLabel = null;
@@ -738,7 +776,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _item = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpEWalletId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -756,7 +794,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
 
   @Override
   public Flow<Double> observeTotalCashExpenses() {
-    final String _sql = "SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND cardId IS NULL";
+    final String _sql = "SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND cardId IS NULL AND eWalletId IS NULL";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
     return CoroutinesRoom.createFlow(__db, false, new String[] {"expenses"}, new Callable<Double>() {
       @Override
@@ -789,7 +827,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
   public Flow<List<ExpenseEntity>> observeCashExpenses() {
     final String _sql = "\n"
             + "        SELECT * FROM expenses\n"
-            + "        WHERE isDeleted = 0 AND cardId IS NULL\n"
+            + "        WHERE isDeleted = 0 AND cardId IS NULL AND eWalletId IS NULL\n"
             + "        ORDER BY timestamp DESC\n"
             + "        ";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
@@ -805,6 +843,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
           final int _cursorIndexOfCategory = CursorUtil.getColumnIndexOrThrow(_cursor, "category");
           final int _cursorIndexOfTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "timestamp");
           final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
           final int _cursorIndexOfCustomCategoryLabel = CursorUtil.getColumnIndexOrThrow(_cursor, "customCategoryLabel");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
@@ -838,6 +877,12 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             } else {
               _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
             }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
             final String _tmpCustomCategoryLabel;
             if (_cursor.isNull(_cursorIndexOfCustomCategoryLabel)) {
               _tmpCustomCategoryLabel = null;
@@ -850,7 +895,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp_2 != 0;
-            _item = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpEWalletId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;

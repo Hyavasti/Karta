@@ -15,6 +15,8 @@ import com.karta.budget.data.local.dao.CardDao;
 import com.karta.budget.data.local.dao.CardDao_Impl;
 import com.karta.budget.data.local.dao.CashDao;
 import com.karta.budget.data.local.dao.CashDao_Impl;
+import com.karta.budget.data.local.dao.EWalletDao;
+import com.karta.budget.data.local.dao.EWalletDao_Impl;
 import com.karta.budget.data.local.dao.ExpenseDao;
 import com.karta.budget.data.local.dao.ExpenseDao_Impl;
 import com.karta.budget.data.local.dao.SubscriptionDao;
@@ -37,6 +39,8 @@ import javax.annotation.processing.Generated;
 public final class AppDatabase_Impl extends AppDatabase {
   private volatile CardDao _cardDao;
 
+  private volatile EWalletDao _eWalletDao;
+
   private volatile ExpenseDao _expenseDao;
 
   private volatile SubscriptionDao _subscriptionDao;
@@ -46,26 +50,30 @@ public final class AppDatabase_Impl extends AppDatabase {
   @Override
   @NonNull
   protected SupportSQLiteOpenHelper createOpenHelper(@NonNull final DatabaseConfiguration config) {
-    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(4) {
+    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(5) {
       @Override
       public void createAllTables(@NonNull final SupportSQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `cards` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cardName` TEXT NOT NULL, `lastFourDigits` TEXT NOT NULL, `spendingLimit` REAL NOT NULL, `accentHex` TEXT NOT NULL, `expirationDate` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE IF NOT EXISTS `expenses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `amount` REAL NOT NULL, `category` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `cardId` INTEGER, `customCategoryLabel` TEXT, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `ewallets` (`id` TEXT NOT NULL, `provider` TEXT NOT NULL, `label` TEXT, `balance` REAL NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `expenses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `amount` REAL NOT NULL, `category` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `cardId` INTEGER, `eWalletId` TEXT, `customCategoryLabel` TEXT, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`eWalletId`) REFERENCES `ewallets`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )");
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_expenses_cardId` ON `expenses` (`cardId`)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_expenses_eWalletId` ON `expenses` (`eWalletId`)");
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_expenses_timestamp` ON `expenses` (`timestamp`)");
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_expenses_category` ON `expenses` (`category`)");
-        db.execSQL("CREATE TABLE IF NOT EXISTS `subscriptions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serviceName` TEXT NOT NULL, `amount` REAL NOT NULL, `billingCycle` TEXT NOT NULL, `nextBillingTimestamp` INTEGER NOT NULL, `reminderDaysBefore` INTEGER NOT NULL, `cardId` INTEGER, `customIntervalDays` INTEGER, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `subscriptions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `serviceName` TEXT NOT NULL, `amount` REAL NOT NULL, `billingCycle` TEXT NOT NULL, `nextBillingTimestamp` INTEGER NOT NULL, `reminderDaysBefore` INTEGER NOT NULL, `cardId` INTEGER, `eWalletId` TEXT, `customIntervalDays` INTEGER, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`eWalletId`) REFERENCES `ewallets`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )");
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_subscriptions_cardId` ON `subscriptions` (`cardId`)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_subscriptions_eWalletId` ON `subscriptions` (`eWalletId`)");
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_subscriptions_nextBillingTimestamp` ON `subscriptions` (`nextBillingTimestamp`)");
         db.execSQL("CREATE TABLE IF NOT EXISTS `cash_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `amount` REAL NOT NULL, `source` TEXT, `timestamp` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_cash_entries_timestamp` ON `cash_entries` (`timestamp`)");
         db.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)");
-        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e02159aa1eb1485a932b89296d90518f')");
+        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'edb87cfeca8a56c4bf6c96bc38896e2d')");
       }
 
       @Override
       public void dropAllTables(@NonNull final SupportSQLiteDatabase db) {
         db.execSQL("DROP TABLE IF EXISTS `cards`");
+        db.execSQL("DROP TABLE IF EXISTS `ewallets`");
         db.execSQL("DROP TABLE IF EXISTS `expenses`");
         db.execSQL("DROP TABLE IF EXISTS `subscriptions`");
         db.execSQL("DROP TABLE IF EXISTS `cash_entries`");
@@ -131,20 +139,40 @@ public final class AppDatabase_Impl extends AppDatabase {
                   + " Expected:\n" + _infoCards + "\n"
                   + " Found:\n" + _existingCards);
         }
-        final HashMap<String, TableInfo.Column> _columnsExpenses = new HashMap<String, TableInfo.Column>(9);
+        final HashMap<String, TableInfo.Column> _columnsEwallets = new HashMap<String, TableInfo.Column>(7);
+        _columnsEwallets.put("id", new TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsEwallets.put("provider", new TableInfo.Column("provider", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsEwallets.put("label", new TableInfo.Column("label", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsEwallets.put("balance", new TableInfo.Column("balance", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsEwallets.put("createdAt", new TableInfo.Column("createdAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsEwallets.put("updatedAt", new TableInfo.Column("updatedAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsEwallets.put("isDeleted", new TableInfo.Column("isDeleted", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        final HashSet<TableInfo.ForeignKey> _foreignKeysEwallets = new HashSet<TableInfo.ForeignKey>(0);
+        final HashSet<TableInfo.Index> _indicesEwallets = new HashSet<TableInfo.Index>(0);
+        final TableInfo _infoEwallets = new TableInfo("ewallets", _columnsEwallets, _foreignKeysEwallets, _indicesEwallets);
+        final TableInfo _existingEwallets = TableInfo.read(db, "ewallets");
+        if (!_infoEwallets.equals(_existingEwallets)) {
+          return new RoomOpenHelper.ValidationResult(false, "ewallets(com.karta.budget.data.local.entity.EWalletEntity).\n"
+                  + " Expected:\n" + _infoEwallets + "\n"
+                  + " Found:\n" + _existingEwallets);
+        }
+        final HashMap<String, TableInfo.Column> _columnsExpenses = new HashMap<String, TableInfo.Column>(10);
         _columnsExpenses.put("id", new TableInfo.Column("id", "INTEGER", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsExpenses.put("title", new TableInfo.Column("title", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsExpenses.put("amount", new TableInfo.Column("amount", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsExpenses.put("category", new TableInfo.Column("category", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsExpenses.put("timestamp", new TableInfo.Column("timestamp", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsExpenses.put("cardId", new TableInfo.Column("cardId", "INTEGER", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsExpenses.put("eWalletId", new TableInfo.Column("eWalletId", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsExpenses.put("customCategoryLabel", new TableInfo.Column("customCategoryLabel", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsExpenses.put("updatedAt", new TableInfo.Column("updatedAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsExpenses.put("isDeleted", new TableInfo.Column("isDeleted", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
-        final HashSet<TableInfo.ForeignKey> _foreignKeysExpenses = new HashSet<TableInfo.ForeignKey>(1);
+        final HashSet<TableInfo.ForeignKey> _foreignKeysExpenses = new HashSet<TableInfo.ForeignKey>(2);
         _foreignKeysExpenses.add(new TableInfo.ForeignKey("cards", "SET NULL", "NO ACTION", Arrays.asList("cardId"), Arrays.asList("id")));
-        final HashSet<TableInfo.Index> _indicesExpenses = new HashSet<TableInfo.Index>(3);
+        _foreignKeysExpenses.add(new TableInfo.ForeignKey("ewallets", "SET NULL", "NO ACTION", Arrays.asList("eWalletId"), Arrays.asList("id")));
+        final HashSet<TableInfo.Index> _indicesExpenses = new HashSet<TableInfo.Index>(4);
         _indicesExpenses.add(new TableInfo.Index("index_expenses_cardId", false, Arrays.asList("cardId"), Arrays.asList("ASC")));
+        _indicesExpenses.add(new TableInfo.Index("index_expenses_eWalletId", false, Arrays.asList("eWalletId"), Arrays.asList("ASC")));
         _indicesExpenses.add(new TableInfo.Index("index_expenses_timestamp", false, Arrays.asList("timestamp"), Arrays.asList("ASC")));
         _indicesExpenses.add(new TableInfo.Index("index_expenses_category", false, Arrays.asList("category"), Arrays.asList("ASC")));
         final TableInfo _infoExpenses = new TableInfo("expenses", _columnsExpenses, _foreignKeysExpenses, _indicesExpenses);
@@ -154,7 +182,7 @@ public final class AppDatabase_Impl extends AppDatabase {
                   + " Expected:\n" + _infoExpenses + "\n"
                   + " Found:\n" + _existingExpenses);
         }
-        final HashMap<String, TableInfo.Column> _columnsSubscriptions = new HashMap<String, TableInfo.Column>(10);
+        final HashMap<String, TableInfo.Column> _columnsSubscriptions = new HashMap<String, TableInfo.Column>(11);
         _columnsSubscriptions.put("id", new TableInfo.Column("id", "INTEGER", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsSubscriptions.put("serviceName", new TableInfo.Column("serviceName", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsSubscriptions.put("amount", new TableInfo.Column("amount", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
@@ -162,13 +190,16 @@ public final class AppDatabase_Impl extends AppDatabase {
         _columnsSubscriptions.put("nextBillingTimestamp", new TableInfo.Column("nextBillingTimestamp", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsSubscriptions.put("reminderDaysBefore", new TableInfo.Column("reminderDaysBefore", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsSubscriptions.put("cardId", new TableInfo.Column("cardId", "INTEGER", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSubscriptions.put("eWalletId", new TableInfo.Column("eWalletId", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsSubscriptions.put("customIntervalDays", new TableInfo.Column("customIntervalDays", "INTEGER", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsSubscriptions.put("updatedAt", new TableInfo.Column("updatedAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsSubscriptions.put("isDeleted", new TableInfo.Column("isDeleted", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
-        final HashSet<TableInfo.ForeignKey> _foreignKeysSubscriptions = new HashSet<TableInfo.ForeignKey>(1);
+        final HashSet<TableInfo.ForeignKey> _foreignKeysSubscriptions = new HashSet<TableInfo.ForeignKey>(2);
         _foreignKeysSubscriptions.add(new TableInfo.ForeignKey("cards", "SET NULL", "NO ACTION", Arrays.asList("cardId"), Arrays.asList("id")));
-        final HashSet<TableInfo.Index> _indicesSubscriptions = new HashSet<TableInfo.Index>(2);
+        _foreignKeysSubscriptions.add(new TableInfo.ForeignKey("ewallets", "SET NULL", "NO ACTION", Arrays.asList("eWalletId"), Arrays.asList("id")));
+        final HashSet<TableInfo.Index> _indicesSubscriptions = new HashSet<TableInfo.Index>(3);
         _indicesSubscriptions.add(new TableInfo.Index("index_subscriptions_cardId", false, Arrays.asList("cardId"), Arrays.asList("ASC")));
+        _indicesSubscriptions.add(new TableInfo.Index("index_subscriptions_eWalletId", false, Arrays.asList("eWalletId"), Arrays.asList("ASC")));
         _indicesSubscriptions.add(new TableInfo.Index("index_subscriptions_nextBillingTimestamp", false, Arrays.asList("nextBillingTimestamp"), Arrays.asList("ASC")));
         final TableInfo _infoSubscriptions = new TableInfo("subscriptions", _columnsSubscriptions, _foreignKeysSubscriptions, _indicesSubscriptions);
         final TableInfo _existingSubscriptions = TableInfo.read(db, "subscriptions");
@@ -196,7 +227,7 @@ public final class AppDatabase_Impl extends AppDatabase {
         }
         return new RoomOpenHelper.ValidationResult(true, null);
       }
-    }, "e02159aa1eb1485a932b89296d90518f", "c743e49a4127a16117c3371e0bdb31e5");
+    }, "edb87cfeca8a56c4bf6c96bc38896e2d", "cdccf9f49d66c770dff3d62855f836c5");
     final SupportSQLiteOpenHelper.Configuration _sqliteConfig = SupportSQLiteOpenHelper.Configuration.builder(config.context).name(config.name).callback(_openCallback).build();
     final SupportSQLiteOpenHelper _helper = config.sqliteOpenHelperFactory.create(_sqliteConfig);
     return _helper;
@@ -207,7 +238,7 @@ public final class AppDatabase_Impl extends AppDatabase {
   protected InvalidationTracker createInvalidationTracker() {
     final HashMap<String, String> _shadowTablesMap = new HashMap<String, String>(0);
     final HashMap<String, Set<String>> _viewTables = new HashMap<String, Set<String>>(0);
-    return new InvalidationTracker(this, _shadowTablesMap, _viewTables, "cards","expenses","subscriptions","cash_entries");
+    return new InvalidationTracker(this, _shadowTablesMap, _viewTables, "cards","ewallets","expenses","subscriptions","cash_entries");
   }
 
   @Override
@@ -224,6 +255,7 @@ public final class AppDatabase_Impl extends AppDatabase {
         _db.execSQL("PRAGMA defer_foreign_keys = TRUE");
       }
       _db.execSQL("DELETE FROM `cards`");
+      _db.execSQL("DELETE FROM `ewallets`");
       _db.execSQL("DELETE FROM `expenses`");
       _db.execSQL("DELETE FROM `subscriptions`");
       _db.execSQL("DELETE FROM `cash_entries`");
@@ -245,6 +277,7 @@ public final class AppDatabase_Impl extends AppDatabase {
   protected Map<Class<?>, List<Class<?>>> getRequiredTypeConverters() {
     final HashMap<Class<?>, List<Class<?>>> _typeConvertersMap = new HashMap<Class<?>, List<Class<?>>>();
     _typeConvertersMap.put(CardDao.class, CardDao_Impl.getRequiredConverters());
+    _typeConvertersMap.put(EWalletDao.class, EWalletDao_Impl.getRequiredConverters());
     _typeConvertersMap.put(ExpenseDao.class, ExpenseDao_Impl.getRequiredConverters());
     _typeConvertersMap.put(SubscriptionDao.class, SubscriptionDao_Impl.getRequiredConverters());
     _typeConvertersMap.put(CashDao.class, CashDao_Impl.getRequiredConverters());
@@ -276,6 +309,20 @@ public final class AppDatabase_Impl extends AppDatabase {
           _cardDao = new CardDao_Impl(this);
         }
         return _cardDao;
+      }
+    }
+  }
+
+  @Override
+  public EWalletDao eWalletDao() {
+    if (_eWalletDao != null) {
+      return _eWalletDao;
+    } else {
+      synchronized(this) {
+        if(_eWalletDao == null) {
+          _eWalletDao = new EWalletDao_Impl(this);
+        }
+        return _eWalletDao;
       }
     }
   }

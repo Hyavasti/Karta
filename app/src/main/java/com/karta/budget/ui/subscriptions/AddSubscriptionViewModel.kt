@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.data.repository.CardRepository
+import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.SubscriptionRepository
 import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.rule.SubscriptionReminderRule
@@ -22,7 +23,8 @@ import java.time.temporal.ChronoUnit
 
 class AddSubscriptionViewModel(
     private val subscriptionRepository: SubscriptionRepository,
-    private val cardRepository: CardRepository
+    private val cardRepository: CardRepository,
+    private val eWalletRepository: EWalletRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AddSubscriptionState())
@@ -32,6 +34,11 @@ class AddSubscriptionViewModel(
         viewModelScope.launch {
             cardRepository.observeAllCards().collect { cards ->
                 _state.update { it.copy(availableCards = cards) }
+            }
+        }
+        viewModelScope.launch {
+            eWalletRepository.observeAllEWallets().collect { wallets ->
+                _state.update { it.copy(availableEWallets = wallets) }
             }
         }
     }
@@ -118,7 +125,11 @@ class AddSubscriptionViewModel(
     }
 
     fun onCardSelected(cardId: Long?) {
-        _state.update { it.copy(selectedCardId = cardId) }
+        _state.update { it.copy(selectedCardId = cardId, selectedEWalletId = null) }
+    }
+
+    fun onEWalletSelected(eWalletId: String?) {
+        _state.update { it.copy(selectedEWalletId = eWalletId, selectedCardId = null) }
     }
 
     fun saveSubscription(onSaved: () -> Unit) {
@@ -164,6 +175,7 @@ class AddSubscriptionViewModel(
                         nextBillingTimestamp = current.nextBillingTimestamp,
                         reminderDaysBefore = current.reminderDaysBefore,
                         cardId = current.selectedCardId,
+                        eWalletId = current.selectedEWalletId,
                         customIntervalDays = if (current.billingCycle == BillingCycle.CUSTOM) {
                             parsedCustomDays
                         } else {
@@ -171,7 +183,10 @@ class AddSubscriptionViewModel(
                         }
                     )
                 )
-                _state.value = AddSubscriptionState(availableCards = current.availableCards)
+                _state.value = AddSubscriptionState(
+                    availableCards = current.availableCards,
+                    availableEWallets = current.availableEWallets
+                )
                 onSaved()
             } catch (_: Exception) {
                 _state.update {
@@ -185,21 +200,26 @@ class AddSubscriptionViewModel(
     }
 
     fun reset() {
-        val cards = _state.value.availableCards
-        _state.value = AddSubscriptionState(availableCards = cards)
+        val current = _state.value
+        _state.value = AddSubscriptionState(
+            availableCards = current.availableCards,
+            availableEWallets = current.availableEWallets
+        )
     }
 
     companion object {
         fun provideFactory(
             subscriptionRepository: SubscriptionRepository,
-            cardRepository: CardRepository
+            cardRepository: CardRepository,
+            eWalletRepository: EWalletRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(AddSubscriptionViewModel::class.java)) {
                     return AddSubscriptionViewModel(
                         subscriptionRepository = subscriptionRepository,
-                        cardRepository = cardRepository
+                        cardRepository = cardRepository,
+                        eWalletRepository = eWalletRepository
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

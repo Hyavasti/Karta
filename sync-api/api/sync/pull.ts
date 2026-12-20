@@ -26,7 +26,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const sql = getSql();
     const pulledAt = Date.now();
 
-    const [cards, expenses, cashEntries, subscriptions] = await Promise.all([
+    const [cards, eWallets, expenses, cashEntries, subscriptions] = await Promise.all([
       sql`
         SELECT local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, updated_at, is_deleted
         FROM karta_cards
@@ -35,7 +35,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ORDER BY local_id ASC
       `,
       sql`
-        SELECT local_id, title, amount, category, timestamp, card_id, custom_category_label, updated_at, is_deleted
+        SELECT id, provider, label, balance, created_at, updated_at, is_deleted
+        FROM karta_ewallets
+        WHERE account_id = ${accountId}
+          AND updated_at > ${lastPulledAt}
+        ORDER BY created_at DESC
+      `,
+      sql`
+        SELECT local_id, title, amount, category, timestamp, card_id, ewallet_id, custom_category_label, updated_at, is_deleted
         FROM karta_expenses
         WHERE account_id = ${accountId}
           AND updated_at > ${lastPulledAt}
@@ -49,7 +56,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ORDER BY timestamp DESC
       `,
       sql`
-        SELECT local_id, service_name, amount, billing_cycle, next_billing_timestamp, reminder_days_before, card_id, custom_interval_days, updated_at, is_deleted
+        SELECT local_id, service_name, amount, billing_cycle, next_billing_timestamp, reminder_days_before, card_id, ewallet_id, custom_interval_days, updated_at, is_deleted
         FROM karta_subscriptions
         WHERE account_id = ${accountId}
           AND updated_at > ${lastPulledAt}
@@ -70,6 +77,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         updatedAt: Number(row.updated_at),
         isDeleted: Boolean(row.is_deleted)
       })),
+      eWallets: eWallets.map((row) => ({
+        id: row.id as string,
+        provider: row.provider as string,
+        label: (row.label as string | null) ?? null,
+        balance: Number(row.balance),
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+        isDeleted: Boolean(row.is_deleted)
+      })),
       expenses: expenses.map((row) => ({
         id: Number(row.local_id),
         title: row.title as string,
@@ -77,6 +93,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         category: row.category as string,
         timestamp: Number(row.timestamp),
         cardId: row.card_id === null ? null : Number(row.card_id),
+        eWalletId: (row.ewallet_id as string | null) ?? null,
         customCategoryLabel: (row.custom_category_label as string | null) ?? null,
         updatedAt: Number(row.updated_at),
         isDeleted: Boolean(row.is_deleted)
@@ -97,6 +114,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         nextBillingTimestamp: Number(row.next_billing_timestamp),
         reminderDaysBefore: Number(row.reminder_days_before),
         cardId: row.card_id === null ? null : Number(row.card_id),
+        eWalletId: (row.ewallet_id as string | null) ?? null,
         customIntervalDays: row.custom_interval_days === null ? null : Number(row.custom_interval_days),
         updatedAt: Number(row.updated_at),
         isDeleted: Boolean(row.is_deleted)

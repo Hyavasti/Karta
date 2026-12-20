@@ -48,7 +48,8 @@ sealed interface OverviewContentState {
         val totalAmount: Double,
         val breakdown: List<CategoryTotal>,
         val expenses: List<ExpenseEntity>,
-        val cardTagsById: Map<Long, String>
+        val cardTagsById: Map<Long, String>,
+        val eWalletTagsById: Map<String, String> = emptyMap()
     ) : OverviewContentState
 
     data class Error(

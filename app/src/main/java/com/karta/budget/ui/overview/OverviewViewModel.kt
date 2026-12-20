@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.repository.CardRepository
+import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.model.TimeRangeFilter
@@ -20,7 +21,8 @@ import kotlinx.coroutines.flow.stateIn
 @OptIn(ExperimentalCoroutinesApi::class)
 class OverviewViewModel(
     private val expenseRepository: ExpenseRepository,
-    private val cardRepository: CardRepository
+    private val cardRepository: CardRepository,
+    private val eWalletRepository: EWalletRepository
 ) : ViewModel() {
 
     private val selectedRange = MutableStateFlow(TimeRangeFilter.LAST_7_DAYS)
@@ -43,10 +45,27 @@ class OverviewViewModel(
                 expenseRepository.observeCategoryBreakdown(range),
                 expenseRepository.observeFilteredExpenses(range, categoryParam, customLabelParam),
                 expenseRepository.observeCustomOtherLabels(),
-                cardRepository.observeAllCards()
-            ) { totalAmount, breakdown, expenses, customLabels, cards ->
+                cardRepository.observeAllCards(),
+                eWalletRepository.observeAllEWallets()
+            ) { values ->
+                @Suppress("UNCHECKED_CAST")
+                val totalAmount = values[0] as Double
+                @Suppress("UNCHECKED_CAST")
+                val breakdown = values[1] as List<com.karta.budget.domain.model.CategoryTotal>
+                @Suppress("UNCHECKED_CAST")
+                val expenses = values[2] as List<com.karta.budget.data.local.entity.ExpenseEntity>
+                @Suppress("UNCHECKED_CAST")
+                val customLabels = values[3] as List<String>
+                @Suppress("UNCHECKED_CAST")
+                val cards = values[4] as List<com.karta.budget.data.local.entity.CardEntity>
+                @Suppress("UNCHECKED_CAST")
+                val eWallets = values[5] as List<com.karta.budget.data.local.entity.EWalletEntity>
+
                 val cardTags = cards.associate { card ->
                     card.id to "${card.cardName} • ${card.lastFourDigits}"
+                }
+                val eWalletTags = eWallets.associate { wallet ->
+                    wallet.id to wallet.displayName()
                 }
                 val displayedTotal = if (categoryFilter == OverviewCategoryFilter.All) {
                     totalAmount
@@ -65,7 +84,8 @@ class OverviewViewModel(
                         totalAmount = displayedTotal,
                         breakdown = breakdown,
                         expenses = expenses,
-                        cardTagsById = cardTags
+                        cardTagsById = cardTags,
+                        eWalletTagsById = eWalletTags
                     )
                 }
 
@@ -111,12 +131,13 @@ class OverviewViewModel(
     companion object {
         fun provideFactory(
             expenseRepository: ExpenseRepository,
-            cardRepository: CardRepository
+            cardRepository: CardRepository,
+            eWalletRepository: EWalletRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(OverviewViewModel::class.java)) {
-                    return OverviewViewModel(expenseRepository, cardRepository) as T
+                    return OverviewViewModel(expenseRepository, cardRepository, eWalletRepository) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }

@@ -18,10 +18,17 @@ import com.karta.budget.domain.model.BillingCycle
             parentColumns = ["id"],
             childColumns = ["cardId"],
             onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = EWalletEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["eWalletId"],
+            onDelete = ForeignKey.SET_NULL
         )
     ],
     indices = [
         Index(value = ["cardId"]),
+        Index(value = ["eWalletId"]),
         Index(value = ["nextBillingTimestamp"])
     ]
 )
@@ -34,6 +41,7 @@ data class SubscriptionEntity(
     val nextBillingTimestamp: Long,
     val reminderDaysBefore: Int,
     val cardId: Long? = null,
+    val eWalletId: String? = null,
     val customIntervalDays: Int? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false

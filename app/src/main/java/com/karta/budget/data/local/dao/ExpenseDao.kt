@@ -90,13 +90,13 @@ interface ExpenseDao {
     )
     fun observeExpensesForCard(cardId: Long): Flow<List<ExpenseEntity>>
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND cardId IS NULL")
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND cardId IS NULL AND eWalletId IS NULL")
     fun observeTotalCashExpenses(): Flow<Double>
 
     @Query(
         """
         SELECT * FROM expenses
-        WHERE isDeleted = 0 AND cardId IS NULL
+        WHERE isDeleted = 0 AND cardId IS NULL AND eWalletId IS NULL
         ORDER BY timestamp DESC
         """
     )

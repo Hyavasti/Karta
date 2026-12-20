@@ -29,6 +29,7 @@ import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
 import com.karta.budget.data.repository.CloudSyncRepository
+import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
 import com.karta.budget.data.repository.SubscriptionRepository
 import com.karta.budget.domain.worker.CloudSyncWorker
@@ -65,6 +66,10 @@ class MainActivity : FragmentActivity() {
         val cashRepository = CashRepository(
             cashDao = database.cashDao(),
             expenseDao = database.expenseDao(),
+            onLocalMutation = cloudSyncRepository::triggerAutoPush
+        )
+        val eWalletRepository = EWalletRepository(
+            eWalletDao = database.eWalletDao(),
             onLocalMutation = cloudSyncRepository::triggerAutoPush
         )
         val subscriptionRepository = SubscriptionRepository(
@@ -191,6 +196,7 @@ class MainActivity : FragmentActivity() {
                         KartaNavHost(
                             expenseRepository = expenseRepository,
                             cashRepository = cashRepository,
+                            eWalletRepository = eWalletRepository,
                             cardRepository = cardRepository,
                             subscriptionRepository = subscriptionRepository,
                             preferencesRepository = preferencesRepository,

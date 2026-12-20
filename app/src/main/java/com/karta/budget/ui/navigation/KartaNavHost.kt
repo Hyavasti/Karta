@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.CreditCard
@@ -58,6 +59,7 @@ import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
 import com.karta.budget.data.repository.CloudSyncRepository
+import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
 import com.karta.budget.data.repository.SubscriptionRepository
 import com.karta.budget.ui.add_expense.AddExpenseBottomSheet
@@ -69,6 +71,9 @@ import com.karta.budget.ui.cash.AddCashBottomSheet
 import com.karta.budget.ui.cash.CashScreen
 import com.karta.budget.ui.cash.CashViewModel
 import com.karta.budget.ui.components.SyncingTopBanner
+import com.karta.budget.ui.ewallet.AddEWalletSheet
+import com.karta.budget.ui.ewallet.EWalletScreen
+import com.karta.budget.ui.ewallet.EWalletViewModel
 import com.karta.budget.ui.overview.OverviewScreen
 import com.karta.budget.ui.overview.OverviewViewModel
 import com.karta.budget.ui.settings.SettingsScreen
@@ -89,6 +94,7 @@ private enum class KartaDestination(
 ) {
     OVERVIEW("overview", "Overview", Icons.Outlined.DonutLarge),
     CASH("cash", "Cash", Icons.Outlined.Payments),
+    EWALLETS("ewallets", "E-Wallets", Icons.Outlined.AccountBalanceWallet),
     CARDS("cards", "Cards", Icons.Outlined.CreditCard),
     SUBSCRIPTIONS("subscriptions", "Subscriptions", Icons.Outlined.Autorenew),
     SETTINGS("settings", "Settings", Icons.Outlined.Settings)
@@ -98,6 +104,7 @@ private enum class KartaDestination(
 fun KartaNavHost(
     expenseRepository: ExpenseRepository,
     cashRepository: CashRepository,
+    eWalletRepository: EWalletRepository,
     cardRepository: CardRepository,
     subscriptionRepository: SubscriptionRepository,
     preferencesRepository: UserPreferencesRepository,
@@ -112,12 +119,14 @@ fun KartaNavHost(
 
     var showAddExpenseSheet by remember { mutableStateOf(false) }
     var showAddCashSheet by remember { mutableStateOf(false) }
+    var showAddEWalletSheet by remember { mutableStateOf(false) }
     var showAddSubscriptionSheet by remember { mutableStateOf(false) }
     var showAddCardDialog by remember { mutableStateOf(false) }
 
     val showChrome = currentRoute != CARD_DETAIL_ROUTE
     val showFab = currentRoute == KartaDestination.OVERVIEW.route ||
         currentRoute == KartaDestination.CASH.route ||
+        currentRoute == KartaDestination.EWALLETS.route ||
         currentRoute == KartaDestination.CARDS.route ||
         currentRoute == KartaDestination.SUBSCRIPTIONS.route
 
@@ -139,6 +148,7 @@ fun KartaNavHost(
                         onClick = {
                             when (currentRoute) {
                                 KartaDestination.CASH.route -> showAddCashSheet = true
+                                KartaDestination.EWALLETS.route -> showAddEWalletSheet = true
                                 KartaDestination.SUBSCRIPTIONS.route -> showAddSubscriptionSheet = true
                                 KartaDestination.CARDS.route -> showAddCardDialog = true
                                 else -> showAddExpenseSheet = true
@@ -152,6 +162,7 @@ fun KartaNavHost(
                             imageVector = Icons.Outlined.Add,
                             contentDescription = when (currentRoute) {
                                 KartaDestination.CASH.route -> "Add cash"
+                                KartaDestination.EWALLETS.route -> "Add e-wallet"
                                 KartaDestination.SUBSCRIPTIONS.route -> "Add subscription"
                                 KartaDestination.CARDS.route -> "Add card"
                                 else -> "Add expense"
@@ -186,20 +197,20 @@ fun KartaNavHost(
                                         Icon(
                                             imageVector = destination.icon,
                                             contentDescription = destination.label,
-                                            modifier = Modifier.size(if (isNarrowPhone) 20.dp else 22.dp)
+                                            modifier = Modifier.size(if (isNarrowPhone) 19.dp else 22.dp)
                                         )
                                     },
                                     label = {
                                         val labelFontSize = when {
-                                            screenWidth < 360.dp -> 9.5.sp
-                                            screenWidth < 420.dp -> 10.5.sp
-                                            else -> 11.sp
+                                            screenWidth < 360.dp -> 8.5.sp
+                                            screenWidth < 410.dp -> 9.5.sp
+                                            else -> 10.5.sp
                                         }
                                         Text(
                                             text = destination.label,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = labelFontSize,
-                                                letterSpacing = (-0.2).sp
+                                                letterSpacing = (-0.3).sp
                                             ),
                                             maxLines = 1,
                                             softWrap = false,
@@ -293,7 +304,8 @@ fun KartaNavHost(
                         val viewModel: OverviewViewModel = viewModel(
                             factory = OverviewViewModel.provideFactory(
                                 expenseRepository = expenseRepository,
-                                cardRepository = cardRepository
+                                cardRepository = cardRepository,
+                                eWalletRepository = eWalletRepository
                             )
                         )
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -318,6 +330,19 @@ fun KartaNavHost(
                             uiState = uiState,
                             onOpenAddCash = { showAddCashSheet = true },
                             onDeleteCashEntry = cashViewModel::deleteCashEntry
+                        )
+                    }
+
+                    composable(KartaDestination.EWALLETS.route) {
+                        val eWalletViewModel: EWalletViewModel = viewModel(
+                            factory = EWalletViewModel.provideFactory(eWalletRepository)
+                        )
+                        val uiState by eWalletViewModel.uiState.collectAsStateWithLifecycle()
+
+                        EWalletScreen(
+                            uiState = uiState,
+                            onUpdateBalance = eWalletViewModel::updateBalance,
+                            onDeleteEWallet = eWalletViewModel::deleteEWallet
                         )
                     }
 
@@ -361,7 +386,8 @@ fun KartaNavHost(
                         val subscriptionsViewModel: SubscriptionsViewModel = viewModel(
                             factory = SubscriptionsViewModel.provideFactory(
                                 subscriptionRepository = subscriptionRepository,
-                                cardRepository = cardRepository
+                                cardRepository = cardRepository,
+                                eWalletRepository = eWalletRepository
                             )
                         )
                         val uiState by subscriptionsViewModel.uiState.collectAsStateWithLifecycle()
@@ -416,7 +442,8 @@ fun KartaNavHost(
             factory = AddExpenseViewModel.provideFactory(
                 expenseRepository = expenseRepository,
                 cardRepository = cardRepository,
-                cashRepository = cashRepository
+                cashRepository = cashRepository,
+                eWalletRepository = eWalletRepository
             )
         )
         AddExpenseBottomSheet(
@@ -435,11 +462,22 @@ fun KartaNavHost(
         )
     }
 
+    if (showAddEWalletSheet) {
+        val eWalletViewModel: EWalletViewModel = viewModel(
+            factory = EWalletViewModel.provideFactory(eWalletRepository)
+        )
+        AddEWalletSheet(
+            onDismiss = { showAddEWalletSheet = false },
+            onConfirm = eWalletViewModel::addEWallet
+        )
+    }
+
     if (showAddSubscriptionSheet) {
         val addSubscriptionViewModel: AddSubscriptionViewModel = viewModel(
             factory = AddSubscriptionViewModel.provideFactory(
                 subscriptionRepository = subscriptionRepository,
-                cardRepository = cardRepository
+                cardRepository = cardRepository,
+                eWalletRepository = eWalletRepository
             )
         )
         AddSubscriptionBottomSheet(

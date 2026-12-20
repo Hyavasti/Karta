@@ -60,6 +60,20 @@ async function initSchema(): Promise<void> {
   `;
 
   await sql`
+    CREATE TABLE IF NOT EXISTS karta_ewallets (
+      account_id TEXT NOT NULL REFERENCES karta_users(account_id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      label TEXT NULL,
+      balance DOUBLE PRECISION NOT NULL,
+      created_at BIGINT NOT NULL DEFAULT 0,
+      updated_at BIGINT NOT NULL DEFAULT 0,
+      is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+      PRIMARY KEY (account_id, id)
+    )
+  `;
+
+  await sql`
     CREATE TABLE IF NOT EXISTS karta_expenses (
       account_id TEXT NOT NULL REFERENCES karta_users(account_id) ON DELETE CASCADE,
       local_id BIGINT NOT NULL,
@@ -68,6 +82,7 @@ async function initSchema(): Promise<void> {
       category TEXT NOT NULL,
       timestamp BIGINT NOT NULL,
       card_id BIGINT NULL,
+      ewallet_id TEXT NULL,
       custom_category_label TEXT NULL,
       updated_at BIGINT NOT NULL DEFAULT 0,
       is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -98,11 +113,22 @@ async function initSchema(): Promise<void> {
       next_billing_timestamp BIGINT NOT NULL,
       reminder_days_before INTEGER NOT NULL,
       card_id BIGINT NULL,
+      ewallet_id TEXT NULL,
       custom_interval_days INTEGER NULL,
       updated_at BIGINT NOT NULL DEFAULT 0,
       is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
       PRIMARY KEY (account_id, local_id)
     )
+  `;
+
+  await sql`
+    ALTER TABLE karta_expenses
+    ADD COLUMN IF NOT EXISTS ewallet_id TEXT NULL
+  `;
+
+  await sql`
+    ALTER TABLE karta_subscriptions
+    ADD COLUMN IF NOT EXISTS ewallet_id TEXT NULL
   `;
 
   // Upgrade existing tables created with TIMESTAMPTZ updated_at or missing is_deleted

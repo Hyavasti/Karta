@@ -165,7 +165,9 @@ fun OverviewScreen(
                                 items = content.expenses,
                                 key = { expense -> expense.id }
                             ) { expense ->
-                                val cardTag = expense.cardId?.let { id ->
+                                val cardTag = expense.eWalletId?.let { id ->
+                                    content.eWalletTagsById[id]
+                                } ?: expense.cardId?.let { id ->
                                     content.cardTagsById[id]
                                 } ?: "Cash"
 
@@ -262,7 +264,9 @@ fun OverviewScreen(
                             items = content.expenses,
                             key = { expense -> expense.id }
                         ) { expense ->
-                            val cardTag = expense.cardId?.let { id ->
+                            val cardTag = expense.eWalletId?.let { id ->
+                                content.eWalletTagsById[id]
+                            } ?: expense.cardId?.let { id ->
                                 content.cardTagsById[id]
                             } ?: "Cash"
 
