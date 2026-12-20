@@ -89,7 +89,8 @@ class SettingsViewModel(
                 themeMode = prefs.themeMode,
                 accentColor = prefs.accentColor,
                 currency = prefs.currency,
-                paydayDayOfMonth = prefs.paydayDayOfMonth,
+                budgetCycleType = prefs.budgetCycleType,
+                customPaydayDay = prefs.customPaydayDay,
                 username = prefs.effectiveDisplayName,
                 usernameDraft = profileUi.draft ?: prefs.effectiveDisplayName,
                 isEditingProfile = profileUi.isEditing,
@@ -129,9 +130,9 @@ class SettingsViewModel(
         }
     }
 
-    fun setPaydayDayOfMonth(day: Int?) {
+    fun setBudgetCycle(cycleType: BudgetCycleType, customDay: Int? = null) {
         viewModelScope.launch {
-            preferencesRepository.setPaydayDayOfMonth(day)
+            preferencesRepository.setBudgetCycle(cycleType, customDay)
         }
     }
 

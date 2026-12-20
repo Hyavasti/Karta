@@ -423,7 +423,7 @@ fun KartaNavHost(
                             onThemeModeSelected = settingsViewModel::setThemeMode,
                             onAccentColorSelected = settingsViewModel::setAccentColor,
                             onCurrencySelected = settingsViewModel::setCurrency,
-                            onPaydayDaySelected = settingsViewModel::setPaydayDayOfMonth,
+                            onBudgetCycleSelected = settingsViewModel::setBudgetCycle,
                             onStartEditProfile = settingsViewModel::startEditingProfile,
                             onCancelEditProfile = settingsViewModel::cancelEditingProfile,
                             onUsernameChange = settingsViewModel::onUsernameDraftChange,

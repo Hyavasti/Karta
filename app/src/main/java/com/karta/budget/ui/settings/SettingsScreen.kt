@@ -43,6 +43,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karta.budget.domain.validation.InputSanitizers
@@ -73,7 +78,7 @@ fun SettingsScreen(
     onThemeModeSelected: (ThemeMode) -> Unit,
     onAccentColorSelected: (AppAccentColor) -> Unit,
     onCurrencySelected: (AppCurrency) -> Unit,
-    onPaydayDaySelected: (Int?) -> Unit,
+    onBudgetCycleSelected: (BudgetCycleType, Int?) -> Unit,
     onStartEditProfile: () -> Unit,
     onCancelEditProfile: () -> Unit,
     onUsernameChange: (String) -> Unit,
@@ -151,8 +156,9 @@ fun SettingsScreen(
                         onCurrencySelected = onCurrencySelected
                     )
                     PaydayCycleSectionCard(
-                        selectedDay = state.paydayDayOfMonth,
-                        onDaySelected = onPaydayDaySelected
+                        selectedCycle = state.budgetCycleType,
+                        customDay = state.customPaydayDay,
+                        onBudgetCycleSelected = onBudgetCycleSelected
                     )
                     AppearanceSectionCard(
                         state = state,
@@ -190,8 +196,9 @@ fun SettingsScreen(
                 }
                 item(key = "settings_payday") {
                     PaydayCycleSectionCard(
-                        selectedDay = state.paydayDayOfMonth,
-                        onDaySelected = onPaydayDaySelected
+                        selectedCycle = state.budgetCycleType,
+                        customDay = state.customPaydayDay,
+                        onBudgetCycleSelected = onBudgetCycleSelected
                     )
                 }
                 item(key = "settings_appearance") {
@@ -485,19 +492,20 @@ private fun CurrencySectionCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PaydayCycleSectionCard(
-    selectedDay: Int?,
-    onDaySelected: (Int?) -> Unit
+    selectedCycle: BudgetCycleType,
+    customDay: Int?,
+    onBudgetCycleSelected: (BudgetCycleType, Int?) -> Unit
 ) {
-    val options = listOf<Pair<String, Int?>>(
-        "End of Month" to null,
-        "5th" to 5,
-        "10th" to 10,
-        "15th" to 15,
-        "20th" to 20,
-        "25th" to 25
+    var customDayInput by remember(customDay) {
+        mutableStateOf(customDay?.toString().orEmpty())
+    }
+    var customDayError by remember { mutableStateOf<String?>(null) }
+
+    val cycleRows = listOf(
+        listOf(BudgetCycleType.WEEKLY, BudgetCycleType.BI_MONTHLY),
+        listOf(BudgetCycleType.END_OF_MONTH, BudgetCycleType.CUSTOM_DAY)
     )
 
     Surface(
@@ -525,29 +533,84 @@ private fun PaydayCycleSectionCard(
                 )
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                options.forEach { (label, day) ->
-                    val isSelected = selectedDay == day
-                    Surface(
-                        onClick = { onDaySelected(day) },
-                        shape = CircleShape,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (isSelected) null else BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 40.dp)
-                            .semantics { selected = isSelected }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                cycleRows.forEach { rowCycles ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                        )
+                        rowCycles.forEach { cycle ->
+                            val isSelected = selectedCycle == cycle
+                            Surface(
+                                onClick = {
+                                    customDayError = null
+                                    if (cycle == BudgetCycleType.CUSTOM_DAY) {
+                                        val parsed = customDayInput.toIntOrNull()?.takeIf { it in 1..31 }
+                                            ?: customDay
+                                            ?: 15
+                                        customDayInput = parsed.toString()
+                                        onBudgetCycleSelected(cycle, parsed)
+                                    } else {
+                                        onBudgetCycleSelected(cycle, null)
+                                    }
+                                },
+                                shape = CircleShape,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                border = if (isSelected) null else BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 40.dp)
+                                    .semantics { selected = isSelected }
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = cycle.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
+            }
+
+            AnimatedVisibility(visible = selectedCycle == BudgetCycleType.CUSTOM_DAY) {
+                OutlinedTextField(
+                    value = customDayInput,
+                    onValueChange = { input ->
+                        val sanitized = InputSanitizers.sanitizeDayOfMonth(input)
+                        customDayInput = sanitized
+                        val parsed = sanitized.toIntOrNull()
+                        if (parsed != null && parsed in 1..31) {
+                            customDayError = null
+                            onBudgetCycleSelected(BudgetCycleType.CUSTOM_DAY, parsed)
+                        } else {
+                            customDayError = "Enter a day from 1 to 31"
+                        }
+                    },
+                    label = { Text("Payday day of month (1–31)") },
+                    placeholder = { Text("e.g. 5, 10, 20") },
+                    singleLine = true,
+                    isError = customDayError != null,
+                    supportingText = customDayError?.let { error ->
+                        { Text(text = error, color = KartaError) }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

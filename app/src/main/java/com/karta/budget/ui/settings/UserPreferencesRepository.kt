@@ -21,7 +21,8 @@ data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentColor: AppAccentColor = AppAccentColor.MONOCHROME,
     val currency: AppCurrency = AppCurrency.PHP,
-    val paydayDayOfMonth: Int? = null,
+    val budgetCycleType: BudgetCycleType = BudgetCycleType.END_OF_MONTH,
+    val customPaydayDay: Int? = null,
     val username: String = "",
     val displayName: String = "",
     val rememberedUsername: String = "",
@@ -62,11 +63,20 @@ class UserPreferencesRepository(
             AppCurrency.entries.firstOrNull { it.code == code || it.name == code }
         } ?: AppCurrency.PHP
 
+        val legacyPaydayDay = prefs[KEY_PAYDAY_DAY_OF_MONTH]?.takeIf { it in 1..31 }
+        val savedCycleType = prefs[KEY_BUDGET_CYCLE_TYPE]?.let { name ->
+            BudgetCycleType.entries.firstOrNull { it.name == name }
+        }
+        val budgetCycleType = savedCycleType
+            ?: if (legacyPaydayDay != null) BudgetCycleType.CUSTOM_DAY else BudgetCycleType.END_OF_MONTH
+        val customPaydayDay = prefs[KEY_CUSTOM_PAYDAY_DAY]?.takeIf { it in 1..31 } ?: legacyPaydayDay
+
         UserPreferences(
             themeMode = themeMode,
             accentColor = accentColor,
             currency = currency,
-            paydayDayOfMonth = prefs[KEY_PAYDAY_DAY_OF_MONTH]?.takeIf { it in 1..31 },
+            budgetCycleType = budgetCycleType,
+            customPaydayDay = customPaydayDay,
             username = prefs[KEY_USERNAME].orEmpty(),
             displayName = prefs[KEY_DISPLAY_NAME].orEmpty(),
             rememberedUsername = prefs[KEY_REMEMBERED_USERNAME].orEmpty(),
@@ -98,13 +108,15 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun setPaydayDayOfMonth(day: Int?) {
+    suspend fun setBudgetCycle(cycleType: BudgetCycleType, customDay: Int? = null) {
         context.kartaPreferencesStore.edit { prefs ->
-            if (day == null) {
-                prefs.remove(KEY_PAYDAY_DAY_OF_MONTH)
-            } else {
-                prefs[KEY_PAYDAY_DAY_OF_MONTH] = day.coerceIn(1, 31)
+            prefs[KEY_BUDGET_CYCLE_TYPE] = cycleType.name
+            if (customDay != null && customDay in 1..31) {
+                prefs[KEY_CUSTOM_PAYDAY_DAY] = customDay
+            } else if (cycleType != BudgetCycleType.CUSTOM_DAY) {
+                prefs.remove(KEY_CUSTOM_PAYDAY_DAY)
             }
+            prefs.remove(KEY_PAYDAY_DAY_OF_MONTH)
         }
     }
 
@@ -184,6 +196,8 @@ class UserPreferencesRepository(
         val KEY_ACCENT_COLOR = stringPreferencesKey("accent_color")
         val KEY_CURRENCY = stringPreferencesKey("currency")
         val KEY_PAYDAY_DAY_OF_MONTH = intPreferencesKey("payday_day_of_month")
+        val KEY_BUDGET_CYCLE_TYPE = stringPreferencesKey("budget_cycle_type")
+        val KEY_CUSTOM_PAYDAY_DAY = intPreferencesKey("custom_payday_day")
         val KEY_USERNAME = stringPreferencesKey("username")
         val KEY_DISPLAY_NAME = stringPreferencesKey("display_name")
         val KEY_REMEMBERED_USERNAME = stringPreferencesKey("remembered_username")

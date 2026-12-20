@@ -3,10 +3,13 @@ package com.karta.budget.ui.overview
 import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.domain.model.CardSummary
+import com.karta.budget.ui.settings.BudgetCycleType
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import kotlin.math.max
 import kotlin.math.min
 
@@ -16,7 +19,7 @@ data class SafeToSpendSummary(
     val upcomingSubscriptionsTotal: Double = 0.0,
     val daysRemaining: Int = 1,
     val nextPaydayDate: LocalDate = LocalDate.now(),
-    val paydayDayOfMonth: Int? = null
+    val budgetCycleType: BudgetCycleType = BudgetCycleType.END_OF_MONTH
 )
 
 data class MethodAffordability(
@@ -43,17 +46,30 @@ object AffordabilityCalculator {
 
     fun resolveNextPaydayDate(
         today: LocalDate,
-        paydayDayOfMonth: Int?
+        cycleType: BudgetCycleType,
+        customPaydayDay: Int?
     ): LocalDate {
-        if (paydayDayOfMonth == null) {
-            return today.withDayOfMonth(today.lengthOfMonth())
-        }
-        val clampedCurrentMonth = min(paydayDayOfMonth, today.lengthOfMonth())
-        return if (today.dayOfMonth <= clampedCurrentMonth) {
-            today.withDayOfMonth(clampedCurrentMonth)
-        } else {
-            val nextMonth = today.plusMonths(1)
-            nextMonth.withDayOfMonth(min(paydayDayOfMonth, nextMonth.lengthOfMonth()))
+        return when (cycleType) {
+            BudgetCycleType.WEEKLY -> today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+            BudgetCycleType.BI_MONTHLY -> {
+                if (today.dayOfMonth <= 15) {
+                    today.withDayOfMonth(15)
+                } else {
+                    today.withDayOfMonth(today.lengthOfMonth())
+                }
+            }
+            BudgetCycleType.END_OF_MONTH -> today.withDayOfMonth(today.lengthOfMonth())
+            BudgetCycleType.CUSTOM_DAY -> {
+                val targetDay = customPaydayDay?.takeIf { it in 1..31 }
+                    ?: return today.withDayOfMonth(today.lengthOfMonth())
+                val clampedCurrentMonth = min(targetDay, today.lengthOfMonth())
+                if (today.dayOfMonth <= clampedCurrentMonth) {
+                    today.withDayOfMonth(clampedCurrentMonth)
+                } else {
+                    val nextMonth = today.plusMonths(1)
+                    nextMonth.withDayOfMonth(min(targetDay, nextMonth.lengthOfMonth()))
+                }
+            }
         }
     }
 
@@ -61,11 +77,12 @@ object AffordabilityCalculator {
         availableCash: Double,
         eWallets: List<EWalletWithSpend>,
         subscriptions: List<SubscriptionEntity>,
-        paydayDayOfMonth: Int?,
+        cycleType: BudgetCycleType,
+        customPaydayDay: Int?,
         today: LocalDate = LocalDate.now(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): SafeToSpendSummary {
-        val nextPayday = resolveNextPaydayDate(today, paydayDayOfMonth)
+        val nextPayday = resolveNextPaydayDate(today, cycleType, customPaydayDay)
         val liquidBalance = availableCash.coerceAtLeast(0.0) +
             eWallets.sumOf { it.availableBalance.coerceAtLeast(0.0) }
 
@@ -88,7 +105,7 @@ object AffordabilityCalculator {
             upcomingSubscriptionsTotal = upcomingSubs,
             daysRemaining = daysRemaining,
             nextPaydayDate = nextPayday,
-            paydayDayOfMonth = paydayDayOfMonth
+            budgetCycleType = cycleType
         )
     }
 

@@ -59,7 +59,8 @@ class OverviewViewModel(
             availableCash = availableCash,
             eWallets = eWallets,
             subscriptions = subscriptions,
-            paydayDayOfMonth = prefs.paydayDayOfMonth
+            cycleType = prefs.budgetCycleType,
+            customPaydayDay = prefs.customPaydayDay
         )
         BudgetSnapshot(
             availableCash = availableCash,
