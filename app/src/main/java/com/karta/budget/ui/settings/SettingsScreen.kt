@@ -73,6 +73,7 @@ fun SettingsScreen(
     onThemeModeSelected: (ThemeMode) -> Unit,
     onAccentColorSelected: (AppAccentColor) -> Unit,
     onCurrencySelected: (AppCurrency) -> Unit,
+    onPaydayDaySelected: (Int?) -> Unit,
     onStartEditProfile: () -> Unit,
     onCancelEditProfile: () -> Unit,
     onUsernameChange: (String) -> Unit,
@@ -149,6 +150,10 @@ fun SettingsScreen(
                         selectedCurrency = state.currency,
                         onCurrencySelected = onCurrencySelected
                     )
+                    PaydayCycleSectionCard(
+                        selectedDay = state.paydayDayOfMonth,
+                        onDaySelected = onPaydayDaySelected
+                    )
                     AppearanceSectionCard(
                         state = state,
                         onThemeModeSelected = onThemeModeSelected,
@@ -181,6 +186,12 @@ fun SettingsScreen(
                     CurrencySectionCard(
                         selectedCurrency = state.currency,
                         onCurrencySelected = onCurrencySelected
+                    )
+                }
+                item(key = "settings_payday") {
+                    PaydayCycleSectionCard(
+                        selectedDay = state.paydayDayOfMonth,
+                        onDaySelected = onPaydayDaySelected
                     )
                 }
                 item(key = "settings_appearance") {
@@ -470,6 +481,74 @@ private fun CurrencySectionCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PaydayCycleSectionCard(
+    selectedDay: Int?,
+    onDaySelected: (Int?) -> Unit
+) {
+    val options = listOf<Pair<String, Int?>>(
+        "End of Month" to null,
+        "5th" to 5,
+        "10th" to 10,
+        "15th" to 15,
+        "20th" to 20,
+        "25th" to 25
+    )
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Payday / Budget Cycle",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Used to calculate Safe-to-Spend Today & upcoming bills",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                options.forEach { (label, day) ->
+                    val isSelected = selectedDay == day
+                    Surface(
+                        onClick = { onDaySelected(day) },
+                        shape = CircleShape,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        border = if (isSelected) null else BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .semantics { selected = isSelected }
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }

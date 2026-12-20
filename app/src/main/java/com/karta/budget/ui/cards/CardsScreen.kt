@@ -40,9 +40,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karta.budget.domain.model.CardSummary
+import com.karta.budget.ui.overview.AffordabilityCalculator
 import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
+import com.karta.budget.ui.theme.KartaSuccess
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -58,7 +60,9 @@ fun CardsScreen(
         lastFourDigits: String,
         spendingLimit: Double,
         accentHex: String,
-        expirationDate: String
+        expirationDate: String,
+        cutOffDay: Int?,
+        dueDay: Int?
     ) -> Unit,
     onDeleteCard: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -98,11 +102,33 @@ fun CardsScreen(
             }
 
             item(span = { GridItemSpan(columns) }, key = "cards_summary") {
-                CardsSummaryHeader(
-                    totalCards = summaries.size,
-                    combinedLimit = combinedLimit,
-                    totalSpent = totalSpent
-                )
+                val bestCard = remember(summaries) {
+                    AffordabilityCalculator.findBestCardToday(summaries)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CardsSummaryHeader(
+                        totalCards = summaries.size,
+                        combinedLimit = combinedLimit,
+                        totalSpent = totalSpent
+                    )
+                    bestCard?.let { best ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = KartaSuccess.copy(alpha = 0.12f),
+                            border = BorderStroke(KartaHairlineBorderWidth, KartaSuccess.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = "Best card today: ${best.card.cardName} (longest grace period)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = KartaSuccess,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             if (summaries.isEmpty()) {
@@ -167,8 +193,8 @@ fun CardsScreen(
     if (showAddDialog) {
         AddCardDialog(
             onDismiss = onDismissAddDialog,
-            onConfirm = { name, digits, limit, hex, expiration ->
-                onAddCard(name, digits, limit, hex, expiration)
+            onConfirm = { name, digits, limit, hex, expiration, cutOffDay, dueDay ->
+                onAddCard(name, digits, limit, hex, expiration, cutOffDay, dueDay)
                 onDismissAddDialog()
             }
         )

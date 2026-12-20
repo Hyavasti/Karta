@@ -33,7 +33,9 @@ class CardsViewModel(
         lastFourDigits: String,
         spendingLimit: Double,
         accentHex: String,
-        expirationDate: String
+        expirationDate: String,
+        cutOffDay: Int? = null,
+        dueDay: Int? = null
     ) {
         viewModelScope.launch {
             cardRepository.saveCard(
@@ -42,7 +44,9 @@ class CardsViewModel(
                     lastFourDigits = lastFourDigits,
                     spendingLimit = spendingLimit,
                     accentHex = accentHex,
-                    expirationDate = expirationDate
+                    expirationDate = expirationDate,
+                    cutOffDay = cutOffDay,
+                    dueDay = dueDay
                 )
             )
         }

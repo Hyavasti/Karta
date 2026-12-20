@@ -65,25 +65,33 @@ fun AddCardDialog(
         lastFourDigits: String,
         spendingLimit: Double,
         accentHex: String,
-        expirationDate: String
+        expirationDate: String,
+        cutOffDay: Int?,
+        dueDay: Int?
     ) -> Unit
 ) {
     var cardName by remember { mutableStateOf("") }
     var lastFour by remember { mutableStateOf("") }
     var expirationDigits by remember { mutableStateOf("") }
     var limitInput by remember { mutableStateOf("") }
+    var cutOffInput by remember { mutableStateOf("") }
+    var dueInput by remember { mutableStateOf("") }
     var selectedHex by remember { mutableStateOf(CardAccentOptions.first()) }
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var digitsError by remember { mutableStateOf<String?>(null) }
     var expirationError by remember { mutableStateOf<String?>(null) }
     var limitError by remember { mutableStateOf<String?>(null) }
+    var cutOffError by remember { mutableStateOf<String?>(null) }
+    var dueError by remember { mutableStateOf<String?>(null) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
     val isDirty = cardName.isNotBlank() ||
         lastFour.isNotBlank() ||
         expirationDigits.isNotBlank() ||
-        limitInput.isNotBlank()
+        limitInput.isNotBlank() ||
+        cutOffInput.isNotBlank() ||
+        dueInput.isNotBlank()
 
     Dialog(
         onDismissRequest = {
@@ -218,6 +226,57 @@ fun AddCardDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = cutOffInput,
+                        onValueChange = { input ->
+                            cutOffInput = InputSanitizers.sanitizeDayOfMonth(input)
+                            cutOffError = null
+                        },
+                        label = { Text("Cut-off day") },
+                        placeholder = { Text("1–31") },
+                        singleLine = true,
+                        isError = cutOffError != null,
+                        supportingText = cutOffError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = dueInput,
+                        onValueChange = { input ->
+                            dueInput = InputSanitizers.sanitizeDayOfMonth(input)
+                            dueError = null
+                        },
+                        label = { Text("Due day") },
+                        placeholder = { Text("1–31") },
+                        singleLine = true,
+                        isError = dueError != null,
+                        supportingText = dueError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Accent color",
@@ -277,19 +336,25 @@ fun AddCardDialog(
                                 input = limitInput,
                                 emptyMessage = "Spending limit is required"
                             )
+                            cutOffError = InputSanitizers.validateOptionalDayOfMonth(cutOffInput)
+                            dueError = InputSanitizers.validateOptionalDayOfMonth(dueInput)
 
                             if (
                                 nameError == null &&
                                 digitsError == null &&
                                 expirationError == null &&
-                                limitError == null
+                                limitError == null &&
+                                cutOffError == null &&
+                                dueError == null
                             ) {
                                 onConfirm(
                                     trimmedName,
                                     lastFour,
                                     limitInput.toLong().toDouble(),
                                     selectedHex,
-                                    ExpirationDateVisualTransformation.formatMmYy(expirationDigits)
+                                    ExpirationDateVisualTransformation.formatMmYy(expirationDigits),
+                                    cutOffInput.toIntOrNull(),
+                                    dueInput.toIntOrNull()
                                 )
                             }
                         },

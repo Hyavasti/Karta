@@ -30,6 +30,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +64,7 @@ fun OverviewScreen(
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
+    var showAffordabilitySheet by remember { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTwoPane = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -83,6 +88,13 @@ fun OverviewScreen(
                     item(key = "header_land") {
                         OverviewHeader(
                             username = username,
+                            modifier = Modifier.padding(horizontal = 20.dp)
+                        )
+                    }
+                    item(key = "safe_to_spend_land") {
+                        SafeToSpendCard(
+                            summary = uiState.safeToSpend,
+                            onCheckAffordabilityClick = { showAffordabilitySheet = true },
                             modifier = Modifier.padding(horizontal = 20.dp)
                         )
                     }
@@ -195,6 +207,14 @@ fun OverviewScreen(
                     )
                 }
 
+                item(key = "safe_to_spend") {
+                    SafeToSpendCard(
+                        summary = uiState.safeToSpend,
+                        onCheckAffordabilityClick = { showAffordabilitySheet = true },
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                }
+
                 when (val content = uiState.content) {
                     OverviewContentState.Loading -> {
                         item(key = "loading_chart") {
@@ -280,6 +300,16 @@ fun OverviewScreen(
                 }
             }
         }
+    }
+
+    if (showAffordabilitySheet) {
+        AffordabilityCheckSheet(
+            availableCash = uiState.availableCashBalance,
+            eWallets = uiState.eWalletsWithSpend,
+            cards = uiState.cardSummaries,
+            upcomingSubscriptionsTotal = uiState.safeToSpend.upcomingSubscriptionsTotal,
+            onDismiss = { showAffordabilitySheet = false }
+        )
     }
 }
 

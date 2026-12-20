@@ -213,6 +213,8 @@ class CloudSyncRepository(
         spendingLimit = spendingLimit,
         accentHex = accentHex,
         expirationDate = expirationDate,
+        cutOffDay = cutOffDay,
+        dueDay = dueDay,
         updatedAt = updatedAt,
         isDeleted = isDeleted
     )
@@ -270,6 +272,8 @@ class CloudSyncRepository(
         spendingLimit = spendingLimit,
         accentHex = accentHex,
         expirationDate = expirationDate,
+        cutOffDay = cutOffDay,
+        dueDay = dueDay,
         updatedAt = updatedAt,
         isDeleted = isDeleted
     )

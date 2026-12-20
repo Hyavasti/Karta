@@ -6,6 +6,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -20,6 +21,7 @@ data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentColor: AppAccentColor = AppAccentColor.MONOCHROME,
     val currency: AppCurrency = AppCurrency.PHP,
+    val paydayDayOfMonth: Int? = null,
     val username: String = "",
     val displayName: String = "",
     val rememberedUsername: String = "",
@@ -64,6 +66,7 @@ class UserPreferencesRepository(
             themeMode = themeMode,
             accentColor = accentColor,
             currency = currency,
+            paydayDayOfMonth = prefs[KEY_PAYDAY_DAY_OF_MONTH]?.takeIf { it in 1..31 },
             username = prefs[KEY_USERNAME].orEmpty(),
             displayName = prefs[KEY_DISPLAY_NAME].orEmpty(),
             rememberedUsername = prefs[KEY_REMEMBERED_USERNAME].orEmpty(),
@@ -92,6 +95,16 @@ class UserPreferencesRepository(
     suspend fun setCurrency(currency: AppCurrency) {
         context.kartaPreferencesStore.edit { prefs ->
             prefs[KEY_CURRENCY] = currency.code
+        }
+    }
+
+    suspend fun setPaydayDayOfMonth(day: Int?) {
+        context.kartaPreferencesStore.edit { prefs ->
+            if (day == null) {
+                prefs.remove(KEY_PAYDAY_DAY_OF_MONTH)
+            } else {
+                prefs[KEY_PAYDAY_DAY_OF_MONTH] = day.coerceIn(1, 31)
+            }
         }
     }
 
@@ -170,6 +183,7 @@ class UserPreferencesRepository(
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_ACCENT_COLOR = stringPreferencesKey("accent_color")
         val KEY_CURRENCY = stringPreferencesKey("currency")
+        val KEY_PAYDAY_DAY_OF_MONTH = intPreferencesKey("payday_day_of_month")
         val KEY_USERNAME = stringPreferencesKey("username")
         val KEY_DISPLAY_NAME = stringPreferencesKey("display_name")
         val KEY_REMEMBERED_USERNAME = stringPreferencesKey("remembered_username")

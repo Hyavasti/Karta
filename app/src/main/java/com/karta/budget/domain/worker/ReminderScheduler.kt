@@ -6,26 +6,41 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.karta.budget.data.worker.CardDueReminderWorker
 import java.util.concurrent.TimeUnit
 
 /**
- * Schedules local-only WorkManager checks for upcoming subscription renewals.
+ * Schedules local-only WorkManager checks for upcoming subscription renewals and card due dates.
  */
 object ReminderScheduler {
 
     private const val PERIODIC_WORK_NAME = "karta_daily_subscription_reminders"
     private const val IMMEDIATE_WORK_NAME = "karta_immediate_subscription_check"
+    private const val CARD_DUE_PERIODIC_WORK_NAME = "karta_daily_card_due_reminders"
 
     fun ensureDailyReminderSchedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<SubscriptionReminderWorker>(
+        val workManager = WorkManager.getInstance(context.applicationContext)
+
+        val subscriptionRequest = PeriodicWorkRequestBuilder<SubscriptionReminderWorker>(
             24L,
             TimeUnit.HOURS
         ).build()
 
-        WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+        workManager.enqueueUniquePeriodicWork(
             PERIODIC_WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,
-            request
+            subscriptionRequest
+        )
+
+        val cardDueRequest = PeriodicWorkRequestBuilder<CardDueReminderWorker>(
+            24L,
+            TimeUnit.HOURS
+        ).build()
+
+        workManager.enqueueUniquePeriodicWork(
+            CARD_DUE_PERIODIC_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            cardDueRequest
         )
     }
 
@@ -42,5 +57,6 @@ object ReminderScheduler {
         val workManager = WorkManager.getInstance(context.applicationContext)
         workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
         workManager.cancelUniqueWork(IMMEDIATE_WORK_NAME)
+        workManager.cancelUniqueWork(CARD_DUE_PERIODIC_WORK_NAME)
     }
 }

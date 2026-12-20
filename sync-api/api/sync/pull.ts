@@ -28,7 +28,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const [cards, eWallets, expenses, cashEntries, subscriptions] = await Promise.all([
       sql`
-        SELECT local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, updated_at, is_deleted
+        SELECT local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, cut_off_day, due_day, updated_at, is_deleted
         FROM karta_cards
         WHERE account_id = ${accountId}
           AND updated_at > ${lastPulledAt}
@@ -74,6 +74,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         spendingLimit: Number(row.spending_limit),
         accentHex: row.accent_hex as string,
         expirationDate: (row.expiration_date as string) ?? '',
+        cutOffDay: row.cut_off_day === null || row.cut_off_day === undefined ? null : Number(row.cut_off_day),
+        dueDay: row.due_day === null || row.due_day === undefined ? null : Number(row.due_day),
         updatedAt: Number(row.updated_at),
         isDeleted: Boolean(row.is_deleted)
       })),

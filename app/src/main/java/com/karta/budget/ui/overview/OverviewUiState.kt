@@ -1,6 +1,8 @@
 package com.karta.budget.ui.overview
 
+import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.ExpenseEntity
+import com.karta.budget.domain.model.CardSummary
 import com.karta.budget.domain.model.CategoryTotal
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.model.TimeRangeFilter
@@ -25,6 +27,10 @@ data class OverviewUiState(
     val selectedRange: TimeRangeFilter = TimeRangeFilter.LAST_7_DAYS,
     val selectedCategoryFilter: OverviewCategoryFilter = OverviewCategoryFilter.All,
     val customOtherLabels: List<String> = emptyList(),
+    val safeToSpend: SafeToSpendSummary = SafeToSpendSummary(),
+    val availableCashBalance: Double = 0.0,
+    val eWalletsWithSpend: List<EWalletWithSpend> = emptyList(),
+    val cardSummaries: List<CardSummary> = emptyList(),
     val content: OverviewContentState = OverviewContentState.Loading
 ) {
     val selectedCategory: ExpenseCategory?

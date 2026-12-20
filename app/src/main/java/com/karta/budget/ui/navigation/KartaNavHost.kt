@@ -306,7 +306,10 @@ fun KartaNavHost(
                             factory = OverviewViewModel.provideFactory(
                                 expenseRepository = expenseRepository,
                                 cardRepository = cardRepository,
-                                eWalletRepository = eWalletRepository
+                                eWalletRepository = eWalletRepository,
+                                cashRepository = cashRepository,
+                                subscriptionRepository = subscriptionRepository,
+                                preferencesRepository = preferencesRepository
                             )
                         )
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -420,6 +423,7 @@ fun KartaNavHost(
                             onThemeModeSelected = settingsViewModel::setThemeMode,
                             onAccentColorSelected = settingsViewModel::setAccentColor,
                             onCurrencySelected = settingsViewModel::setCurrency,
+                            onPaydayDaySelected = settingsViewModel::setPaydayDayOfMonth,
                             onStartEditProfile = settingsViewModel::startEditingProfile,
                             onCancelEditProfile = settingsViewModel::cancelEditingProfile,
                             onUsernameChange = settingsViewModel::onUsernameDraftChange,

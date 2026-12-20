@@ -15,6 +15,8 @@ data class CardEntity(
     val spendingLimit: Double,
     val accentHex: String,
     val expirationDate: String = "",
+    val cutOffDay: Int? = null,
+    val dueDay: Int? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false
 )

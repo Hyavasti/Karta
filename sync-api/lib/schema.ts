@@ -53,6 +53,8 @@ async function initSchema(): Promise<void> {
       spending_limit DOUBLE PRECISION NOT NULL,
       accent_hex TEXT NOT NULL,
       expiration_date TEXT NOT NULL DEFAULT '',
+      cut_off_day INTEGER NULL,
+      due_day INTEGER NULL,
       updated_at BIGINT NOT NULL DEFAULT 0,
       is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
       PRIMARY KEY (account_id, local_id)
@@ -129,6 +131,12 @@ async function initSchema(): Promise<void> {
   await sql`
     ALTER TABLE karta_subscriptions
     ADD COLUMN IF NOT EXISTS ewallet_id TEXT NULL
+  `;
+
+  await sql`
+    ALTER TABLE karta_cards
+    ADD COLUMN IF NOT EXISTS cut_off_day INTEGER NULL,
+    ADD COLUMN IF NOT EXISTS due_day INTEGER NULL
   `;
 
   // Upgrade existing tables created with TIMESTAMPTZ updated_at or missing is_deleted

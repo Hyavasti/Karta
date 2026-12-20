@@ -1,0 +1,167 @@
+package com.karta.budget.ui.overview
+
+import com.karta.budget.data.local.dao.EWalletWithSpend
+import com.karta.budget.data.local.entity.SubscriptionEntity
+import com.karta.budget.domain.model.CardSummary
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlin.math.max
+import kotlin.math.min
+
+data class SafeToSpendSummary(
+    val safeToSpendToday: Double = 0.0,
+    val liquidBalance: Double = 0.0,
+    val upcomingSubscriptionsTotal: Double = 0.0,
+    val daysRemaining: Int = 1,
+    val nextPaydayDate: LocalDate = LocalDate.now(),
+    val paydayDayOfMonth: Int? = null
+)
+
+data class MethodAffordability(
+    val id: String,
+    val label: String,
+    val canAfford: Boolean,
+    val remainingOrShortfall: Double,
+    val isCard: Boolean = false
+)
+
+data class AffordabilitySimulationResult(
+    val enteredAmount: Double,
+    val cashResult: MethodAffordability,
+    val eWalletResults: List<MethodAffordability>,
+    val cardResults: List<MethodAffordability>,
+    val upcomingBillsShortfall: Double
+)
+
+/**
+ * Pure calculation helper for Safe-to-Spend Today, pre-spend affordability simulation,
+ * and card grace-period recommendations.
+ */
+object AffordabilityCalculator {
+
+    fun resolveNextPaydayDate(
+        today: LocalDate,
+        paydayDayOfMonth: Int?
+    ): LocalDate {
+        if (paydayDayOfMonth == null) {
+            return today.withDayOfMonth(today.lengthOfMonth())
+        }
+        val clampedCurrentMonth = min(paydayDayOfMonth, today.lengthOfMonth())
+        return if (today.dayOfMonth <= clampedCurrentMonth) {
+            today.withDayOfMonth(clampedCurrentMonth)
+        } else {
+            val nextMonth = today.plusMonths(1)
+            nextMonth.withDayOfMonth(min(paydayDayOfMonth, nextMonth.lengthOfMonth()))
+        }
+    }
+
+    fun calculateSafeToSpend(
+        availableCash: Double,
+        eWallets: List<EWalletWithSpend>,
+        subscriptions: List<SubscriptionEntity>,
+        paydayDayOfMonth: Int?,
+        today: LocalDate = LocalDate.now(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): SafeToSpendSummary {
+        val nextPayday = resolveNextPaydayDate(today, paydayDayOfMonth)
+        val liquidBalance = availableCash.coerceAtLeast(0.0) +
+            eWallets.sumOf { it.availableBalance.coerceAtLeast(0.0) }
+
+        val upcomingSubs = subscriptions
+            .filter { !it.isDeleted }
+            .filter { sub ->
+                val billingDate = Instant.ofEpochMilli(sub.nextBillingTimestamp)
+                    .atZone(zoneId)
+                    .toLocalDate()
+                !billingDate.isBefore(today) && !billingDate.isAfter(nextPayday)
+            }
+            .sumOf { it.amount }
+
+        val daysRemaining = max(1, ChronoUnit.DAYS.between(today, nextPayday).toInt())
+        val safeToSpend = max(0.0, (liquidBalance - upcomingSubs) / daysRemaining)
+
+        return SafeToSpendSummary(
+            safeToSpendToday = safeToSpend,
+            liquidBalance = liquidBalance,
+            upcomingSubscriptionsTotal = upcomingSubs,
+            daysRemaining = daysRemaining,
+            nextPaydayDate = nextPayday,
+            paydayDayOfMonth = paydayDayOfMonth
+        )
+    }
+
+    fun simulateAffordability(
+        amount: Double,
+        availableCash: Double,
+        eWallets: List<EWalletWithSpend>,
+        cards: List<CardSummary>,
+        upcomingSubscriptionsTotal: Double
+    ): AffordabilitySimulationResult {
+        val cashAfter = availableCash - amount
+        val cashResult = MethodAffordability(
+            id = "cash",
+            label = "Cash",
+            canAfford = cashAfter >= 0.0,
+            remainingOrShortfall = kotlin.math.abs(cashAfter)
+        )
+
+        val eWalletResults = eWallets.map { wallet ->
+            val after = wallet.availableBalance - amount
+            MethodAffordability(
+                id = "ewallet_${wallet.eWallet.id}",
+                label = wallet.eWallet.displayName(),
+                canAfford = after >= 0.0,
+                remainingOrShortfall = kotlin.math.abs(after)
+            )
+        }
+
+        val cardResults = cards.map { summary ->
+            val after = summary.remainingLimit - amount
+            MethodAffordability(
+                id = "card_${summary.card.id}",
+                label = "${summary.card.cardName} • ${summary.card.lastFourDigits}",
+                canAfford = after >= 0.0,
+                remainingOrShortfall = kotlin.math.abs(after),
+                isCard = true
+            )
+        }
+
+        val totalLiquid = availableCash.coerceAtLeast(0.0) +
+            eWallets.sumOf { it.availableBalance.coerceAtLeast(0.0) }
+        val liquidAfterSpend = totalLiquid - amount
+        val upcomingBillsShortfall = if (amount > 0.0 && upcomingSubscriptionsTotal > 0.0 && liquidAfterSpend < upcomingSubscriptionsTotal) {
+            upcomingSubscriptionsTotal - liquidAfterSpend
+        } else {
+            0.0
+        }
+
+        return AffordabilitySimulationResult(
+            enteredAmount = amount,
+            cashResult = cashResult,
+            eWalletResults = eWalletResults,
+            cardResults = cardResults,
+            upcomingBillsShortfall = upcomingBillsShortfall
+        )
+    }
+
+    fun findBestCardToday(
+        cards: List<CardSummary>,
+        today: LocalDate = LocalDate.now()
+    ): CardSummary? {
+        return cards
+            .filter { it.card.cutOffDay != null && it.card.cutOffDay in 1..31 && it.remainingLimit > 0.0 }
+            .minByOrNull { summary ->
+                val cutOff = summary.card.cutOffDay!!
+                val clampedCurrent = min(cutOff, today.lengthOfMonth())
+                val lastCutOffDate = if (today.dayOfMonth >= clampedCurrent) {
+                    today.withDayOfMonth(clampedCurrent)
+                } else {
+                    val prevMonth = today.minusMonths(1)
+                    prevMonth.withDayOfMonth(min(cutOff, prevMonth.lengthOfMonth()))
+                }
+                ChronoUnit.DAYS.between(lastCutOffDate, today)
+            }
+    }
+}

@@ -4,6 +4,7 @@ data class SettingsState(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentColor: AppAccentColor = AppAccentColor.MONOCHROME,
     val currency: AppCurrency = AppCurrency.PHP,
+    val paydayDayOfMonth: Int? = null,
     val username: String = "",
     val usernameDraft: String = "",
     val isEditingProfile: Boolean = false,

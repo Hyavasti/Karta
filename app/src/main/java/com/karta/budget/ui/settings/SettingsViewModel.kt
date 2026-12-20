@@ -89,6 +89,7 @@ class SettingsViewModel(
                 themeMode = prefs.themeMode,
                 accentColor = prefs.accentColor,
                 currency = prefs.currency,
+                paydayDayOfMonth = prefs.paydayDayOfMonth,
                 username = prefs.effectiveDisplayName,
                 usernameDraft = profileUi.draft ?: prefs.effectiveDisplayName,
                 isEditingProfile = profileUi.isEditing,
@@ -125,6 +126,12 @@ class SettingsViewModel(
     fun setCurrency(currency: AppCurrency) {
         viewModelScope.launch {
             preferencesRepository.setCurrency(currency)
+        }
+    }
+
+    fun setPaydayDayOfMonth(day: Int?) {
+        viewModelScope.launch {
+            preferencesRepository.setPaydayDayOfMonth(day)
         }
     }
 

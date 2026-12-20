@@ -148,6 +148,25 @@ object InputSanitizers {
         return sanitizeCardName(input = input, maxLength = maxLength)
     }
 
+    fun sanitizeDayOfMonth(input: String): String {
+        val digits = input.filter { it.isDigit() }.trimStart('0')
+        if (digits.isEmpty()) return ""
+        val builder = StringBuilder()
+        for (ch in digits) {
+            val candidate = (builder.toString() + ch).toIntOrNull() ?: break
+            if (candidate > 31) break
+            builder.append(ch)
+        }
+        return builder.toString()
+    }
+
+    fun validateOptionalDayOfMonth(input: String): String? {
+        if (input.isBlank()) return null
+        val parsed = input.toIntOrNull() ?: return "Enter a day from 1 to 31"
+        if (parsed !in 1..31) return "Enter a day from 1 to 31"
+        return null
+    }
+
     fun sanitizeExpiryDigits(input: String): String {
         val builder = StringBuilder()
         for (ch in input) {

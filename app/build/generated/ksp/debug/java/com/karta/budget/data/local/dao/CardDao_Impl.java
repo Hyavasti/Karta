@@ -18,6 +18,7 @@ import com.karta.budget.data.local.entity.CardEntity;
 import com.karta.budget.domain.model.CardSummary;
 import java.lang.Class;
 import java.lang.Exception;
+import java.lang.Integer;
 import java.lang.Long;
 import java.lang.Object;
 import java.lang.Override;
@@ -90,7 +91,7 @@ public final class CardDao_Impl implements CardDao {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT INTO `cards` (`id`,`cardName`,`lastFourDigits`,`spendingLimit`,`accentHex`,`expirationDate`,`updatedAt`,`isDeleted`) VALUES (nullif(?, 0),?,?,?,?,?,?,?)";
+        return "INSERT INTO `cards` (`id`,`cardName`,`lastFourDigits`,`spendingLimit`,`accentHex`,`expirationDate`,`cutOffDay`,`dueDay`,`updatedAt`,`isDeleted`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -102,15 +103,25 @@ public final class CardDao_Impl implements CardDao {
         statement.bindDouble(4, entity.getSpendingLimit());
         statement.bindString(5, entity.getAccentHex());
         statement.bindString(6, entity.getExpirationDate());
-        statement.bindLong(7, entity.getUpdatedAt());
+        if (entity.getCutOffDay() == null) {
+          statement.bindNull(7);
+        } else {
+          statement.bindLong(7, entity.getCutOffDay());
+        }
+        if (entity.getDueDay() == null) {
+          statement.bindNull(8);
+        } else {
+          statement.bindLong(8, entity.getDueDay());
+        }
+        statement.bindLong(9, entity.getUpdatedAt());
         final int _tmp = entity.isDeleted() ? 1 : 0;
-        statement.bindLong(8, _tmp);
+        statement.bindLong(10, _tmp);
       }
     }, new EntityDeletionOrUpdateAdapter<CardEntity>(__db) {
       @Override
       @NonNull
       protected String createQuery() {
-        return "UPDATE `cards` SET `id` = ?,`cardName` = ?,`lastFourDigits` = ?,`spendingLimit` = ?,`accentHex` = ?,`expirationDate` = ?,`updatedAt` = ?,`isDeleted` = ? WHERE `id` = ?";
+        return "UPDATE `cards` SET `id` = ?,`cardName` = ?,`lastFourDigits` = ?,`spendingLimit` = ?,`accentHex` = ?,`expirationDate` = ?,`cutOffDay` = ?,`dueDay` = ?,`updatedAt` = ?,`isDeleted` = ? WHERE `id` = ?";
       }
 
       @Override
@@ -122,10 +133,20 @@ public final class CardDao_Impl implements CardDao {
         statement.bindDouble(4, entity.getSpendingLimit());
         statement.bindString(5, entity.getAccentHex());
         statement.bindString(6, entity.getExpirationDate());
-        statement.bindLong(7, entity.getUpdatedAt());
+        if (entity.getCutOffDay() == null) {
+          statement.bindNull(7);
+        } else {
+          statement.bindLong(7, entity.getCutOffDay());
+        }
+        if (entity.getDueDay() == null) {
+          statement.bindNull(8);
+        } else {
+          statement.bindLong(8, entity.getDueDay());
+        }
+        statement.bindLong(9, entity.getUpdatedAt());
         final int _tmp = entity.isDeleted() ? 1 : 0;
-        statement.bindLong(8, _tmp);
-        statement.bindLong(9, entity.getId());
+        statement.bindLong(10, _tmp);
+        statement.bindLong(11, entity.getId());
       }
     });
   }
@@ -259,6 +280,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfCutOffDay = CursorUtil.getColumnIndexOrThrow(_cursor, "cutOffDay");
+          final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final List<CardEntity> _result = new ArrayList<CardEntity>(_cursor.getCount());
@@ -276,13 +299,25 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            final Integer _tmpCutOffDay;
+            if (_cursor.isNull(_cursorIndexOfCutOffDay)) {
+              _tmpCutOffDay = null;
+            } else {
+              _tmpCutOffDay = _cursor.getInt(_cursorIndexOfCutOffDay);
+            }
+            final Integer _tmpDueDay;
+            if (_cursor.isNull(_cursorIndexOfDueDay)) {
+              _tmpDueDay = null;
+            } else {
+              _tmpDueDay = _cursor.getInt(_cursorIndexOfDueDay);
+            }
             final long _tmpUpdatedAt;
             _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
             final boolean _tmpIsDeleted;
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -313,6 +348,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfCutOffDay = CursorUtil.getColumnIndexOrThrow(_cursor, "cutOffDay");
+          final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final CardEntity _result;
@@ -329,13 +366,25 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            final Integer _tmpCutOffDay;
+            if (_cursor.isNull(_cursorIndexOfCutOffDay)) {
+              _tmpCutOffDay = null;
+            } else {
+              _tmpCutOffDay = _cursor.getInt(_cursorIndexOfCutOffDay);
+            }
+            final Integer _tmpDueDay;
+            if (_cursor.isNull(_cursorIndexOfDueDay)) {
+              _tmpDueDay = null;
+            } else {
+              _tmpDueDay = _cursor.getInt(_cursorIndexOfDueDay);
+            }
             final long _tmpUpdatedAt;
             _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
             final boolean _tmpIsDeleted;
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
+            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
           } else {
             _result = null;
           }
@@ -364,6 +413,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfCutOffDay = CursorUtil.getColumnIndexOrThrow(_cursor, "cutOffDay");
+          final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final List<CardEntity> _result = new ArrayList<CardEntity>(_cursor.getCount());
@@ -381,13 +432,25 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            final Integer _tmpCutOffDay;
+            if (_cursor.isNull(_cursorIndexOfCutOffDay)) {
+              _tmpCutOffDay = null;
+            } else {
+              _tmpCutOffDay = _cursor.getInt(_cursorIndexOfCutOffDay);
+            }
+            final Integer _tmpDueDay;
+            if (_cursor.isNull(_cursorIndexOfDueDay)) {
+              _tmpDueDay = null;
+            } else {
+              _tmpDueDay = _cursor.getInt(_cursorIndexOfDueDay);
+            }
             final long _tmpUpdatedAt;
             _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
             final boolean _tmpIsDeleted;
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
+            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
             _result.add(_item);
           }
           return _result;
@@ -421,6 +484,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfCutOffDay = CursorUtil.getColumnIndexOrThrow(_cursor, "cutOffDay");
+          final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final CardEntity _result;
@@ -437,13 +502,25 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            final Integer _tmpCutOffDay;
+            if (_cursor.isNull(_cursorIndexOfCutOffDay)) {
+              _tmpCutOffDay = null;
+            } else {
+              _tmpCutOffDay = _cursor.getInt(_cursorIndexOfCutOffDay);
+            }
+            final Integer _tmpDueDay;
+            if (_cursor.isNull(_cursorIndexOfDueDay)) {
+              _tmpDueDay = null;
+            } else {
+              _tmpDueDay = _cursor.getInt(_cursorIndexOfDueDay);
+            }
             final long _tmpUpdatedAt;
             _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
             final boolean _tmpIsDeleted;
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
+            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
           } else {
             _result = null;
           }
@@ -486,6 +563,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfCutOffDay = CursorUtil.getColumnIndexOrThrow(_cursor, "cutOffDay");
+          final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final int _cursorIndexOfTotalSpent = CursorUtil.getColumnIndexOrThrow(_cursor, "totalSpent");
@@ -512,13 +591,25 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            final Integer _tmpCutOffDay;
+            if (_cursor.isNull(_cursorIndexOfCutOffDay)) {
+              _tmpCutOffDay = null;
+            } else {
+              _tmpCutOffDay = _cursor.getInt(_cursorIndexOfCutOffDay);
+            }
+            final Integer _tmpDueDay;
+            if (_cursor.isNull(_cursorIndexOfDueDay)) {
+              _tmpDueDay = null;
+            } else {
+              _tmpDueDay = _cursor.getInt(_cursorIndexOfDueDay);
+            }
             final long _tmpUpdatedAt;
             _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
             final boolean _tmpIsDeleted;
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
+            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
             _result = new CardSummary(_tmpCard,_tmpTotalSpent,_tmpRemainingLimit,_tmpSubscriptionCount);
           } else {
             _result = null;
@@ -561,6 +652,8 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfSpendingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "spendingLimit");
           final int _cursorIndexOfAccentHex = CursorUtil.getColumnIndexOrThrow(_cursor, "accentHex");
           final int _cursorIndexOfExpirationDate = CursorUtil.getColumnIndexOrThrow(_cursor, "expirationDate");
+          final int _cursorIndexOfCutOffDay = CursorUtil.getColumnIndexOrThrow(_cursor, "cutOffDay");
+          final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
           final int _cursorIndexOfTotalSpent = CursorUtil.getColumnIndexOrThrow(_cursor, "totalSpent");
@@ -588,13 +681,25 @@ public final class CardDao_Impl implements CardDao {
             _tmpAccentHex = _cursor.getString(_cursorIndexOfAccentHex);
             final String _tmpExpirationDate;
             _tmpExpirationDate = _cursor.getString(_cursorIndexOfExpirationDate);
+            final Integer _tmpCutOffDay;
+            if (_cursor.isNull(_cursorIndexOfCutOffDay)) {
+              _tmpCutOffDay = null;
+            } else {
+              _tmpCutOffDay = _cursor.getInt(_cursorIndexOfCutOffDay);
+            }
+            final Integer _tmpDueDay;
+            if (_cursor.isNull(_cursorIndexOfDueDay)) {
+              _tmpDueDay = null;
+            } else {
+              _tmpDueDay = _cursor.getInt(_cursorIndexOfDueDay);
+            }
             final long _tmpUpdatedAt;
             _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
             final boolean _tmpIsDeleted;
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpUpdatedAt,_tmpIsDeleted);
+            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
             _item = new CardSummary(_tmpCard,_tmpTotalSpent,_tmpRemainingLimit,_tmpSubscriptionCount);
             _result.add(_item);
           }
