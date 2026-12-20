@@ -44,16 +44,19 @@ class ExpenseRepository(
     fun observeExpensesForCard(cardId: Long): Flow<List<ExpenseEntity>> =
         expenseDao.observeExpensesForCard(cardId)
 
-    suspend fun saveExpense(expense: ExpenseEntity): Long =
-        expenseDao.upsert(
+    suspend fun saveExpense(expense: ExpenseEntity): Long {
+        val id = expenseDao.upsert(
             expense.copy(
                 updatedAt = System.currentTimeMillis(),
                 isDeleted = false
             )
-        ).also { onLocalMutation() }
+        )
+        runCatching { onLocalMutation() }
+        return id
+    }
 
     suspend fun deleteExpense(expenseId: Long) {
         expenseDao.softDeleteById(expenseId, System.currentTimeMillis())
-        onLocalMutation()
+        runCatching { onLocalMutation() }
     }
 }

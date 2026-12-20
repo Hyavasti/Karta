@@ -39,7 +39,7 @@ class CashRepository(
     ): Long {
         val cleanedSource = source?.trim()?.takeIf { it.isNotEmpty() }
         val now = System.currentTimeMillis()
-        return cashDao.upsert(
+        val id = cashDao.upsert(
             CashEntryEntity(
                 amount = amount,
                 source = cleanedSource,
@@ -47,11 +47,13 @@ class CashRepository(
                 updatedAt = now,
                 isDeleted = false
             )
-        ).also { onLocalMutation() }
+        )
+        runCatching { onLocalMutation() }
+        return id
     }
 
     suspend fun deleteCashEntry(entryId: Long) {
         cashDao.softDeleteById(entryId, System.currentTimeMillis())
-        onLocalMutation()
+        runCatching { onLocalMutation() }
     }
 }

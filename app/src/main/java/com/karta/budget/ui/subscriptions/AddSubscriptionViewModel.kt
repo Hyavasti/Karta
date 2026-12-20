@@ -128,10 +128,10 @@ class AddSubscriptionViewModel(
         val trimmedName = current.serviceNameInput.trim()
         val parsedCustomDays = current.customDaysInput.toIntOrNull()
 
-        val nameError = if (trimmedName.isBlank()) "Enter a service name" else null
+        val nameError = if (trimmedName.isBlank()) "Service name is required" else null
         val amountError = InputSanitizers.validateDecimalAmount(
             input = current.amountInput,
-            emptyMessage = "Enter a price"
+            emptyMessage = "Price is required"
         )
         val customDaysError = if (
             current.billingCycle == BillingCycle.CUSTOM &&

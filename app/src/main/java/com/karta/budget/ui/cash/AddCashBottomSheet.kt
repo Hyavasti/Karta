@@ -187,7 +187,10 @@ fun AddCashBottomSheet(
 
                     Button(
                         onClick = {
-                            val validationError = InputSanitizers.validateDecimalAmount(amountInput)
+                            val validationError = InputSanitizers.validateDecimalAmount(
+                                input = amountInput,
+                                emptyMessage = "Amount is required"
+                            )
                             if (validationError != null) {
                                 amountError = validationError
                                 return@Button

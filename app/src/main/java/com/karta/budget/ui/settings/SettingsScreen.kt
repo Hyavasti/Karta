@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.LoadingOverlay
 import com.karta.budget.ui.components.ProcessingStatusPill
 import com.karta.budget.ui.theme.KartaError
@@ -288,6 +289,18 @@ private fun ProfileSectionCard(
                         label = { Text("Display Name") },
                         placeholder = { Text("Your display name") },
                         singleLine = true,
+                        isError = state.displayNameError != null,
+                        supportingText = {
+                            Text(
+                                text = state.displayNameError
+                                    ?: "${state.usernameDraft.length}/${InputSanitizers.MAX_USERNAME_LENGTH}",
+                                color = if (state.displayNameError != null) {
+                                    KartaError
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(

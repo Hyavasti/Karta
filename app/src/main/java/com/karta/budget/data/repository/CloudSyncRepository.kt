@@ -71,11 +71,13 @@ class CloudSyncRepository(
     fun triggerAutoPush() {
         autoPushJob?.cancel()
         autoPushJob = autoSyncScope.launch {
-            preferencesRepository.markPendingSync()
-            CloudSyncWorker.enqueueOneTimeSync(context)
+            runCatching {
+                preferencesRepository.markPendingSync()
+                CloudSyncWorker.enqueueOneTimeSync(context)
+            }
             delay(600L)
-            val prefs = preferencesRepository.preferencesFlow.first()
-            if (prefs.isSignedIn) {
+            val prefs = runCatching { preferencesRepository.preferencesFlow.first() }.getOrNull()
+            if (prefs?.isSignedIn == true) {
                 backupNow()
             }
         }

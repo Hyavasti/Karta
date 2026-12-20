@@ -10,6 +10,7 @@ object InputSanitizers {
     const val MAX_SOURCE_LENGTH: Int = 30
     const val MAX_SERVICE_NAME_LENGTH: Int = 30
     const val MAX_EXPENSE_TITLE_LENGTH: Int = 30
+    const val MAX_USERNAME_LENGTH: Int = 20
 
     fun sanitizeDecimalAmount(
         input: String,
@@ -22,6 +23,8 @@ object InputSanitizers {
         for (ch in input) {
             when {
                 ch.isDigit() -> {
+                    // Disallow 0 as the first digit
+                    if (builder.isEmpty() && ch == '0') continue
                     if (hasDecimal && decimalDigits >= 2) continue
                     val candidate = builder.toString() + ch
                     val parsed = candidate.toDoubleOrNull()
@@ -134,6 +137,14 @@ object InputSanitizers {
     }
 
     fun sanitizeExpenseTitle(input: String, maxLength: Int = MAX_EXPENSE_TITLE_LENGTH): String {
+        return sanitizeCardName(input = input, maxLength = maxLength)
+    }
+
+    fun sanitizeUsername(input: String, maxLength: Int = MAX_USERNAME_LENGTH): String {
+        return input.filter { !it.isWhitespace() && !it.isISOControl() }.take(maxLength)
+    }
+
+    fun sanitizeDisplayName(input: String, maxLength: Int = MAX_USERNAME_LENGTH): String {
         return sanitizeCardName(input = input, maxLength = maxLength)
     }
 

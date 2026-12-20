@@ -64,10 +64,10 @@ class AddExpenseViewModel(
         val current = _state.value
         val amountError = InputSanitizers.validateWholeAmount(
             input = current.amountInput,
-            emptyMessage = "Enter an amount"
+            emptyMessage = "Price is required"
         )
         val trimmedTitle = current.titleInput.trim()
-        val titleError = if (trimmedTitle.isBlank()) "Enter what this expense was for" else null
+        val titleError = if (trimmedTitle.isBlank()) "Description is required" else null
 
         if (amountError != null || titleError != null) {
             _state.update { it.copy(amountError = amountError, titleError = titleError) }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.RateLimitException
+import com.karta.budget.domain.validation.InputSanitizers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,10 @@ class AuthViewModel(
 
     fun syncBiometricPreference(enabled: Boolean) {
         _uiState.update { it.copy(biometricEnabled = enabled) }
+    }
+
+    fun syncBiometricAvailability(available: Boolean) {
+        _uiState.update { it.copy(isBiometricAvailable = available) }
     }
 
     fun openPinPad(notice: String? = null) {
@@ -85,6 +90,7 @@ class AuthViewModel(
             mode = mode,
             rememberedUsername = remembered,
             biometricEnabled = current.biometricEnabled,
+            isBiometricAvailable = current.isBiometricAvailable,
             remainingLockSeconds = if (mode == AuthMode.LOGIN && remembered.isNotBlank()) {
                 computeRemainingSeconds(remembered)
             } else {
@@ -95,10 +101,11 @@ class AuthViewModel(
     }
 
     fun onUsernameChange(value: String) {
-        val normalized = value.trim().lowercase()
+        val sanitized = InputSanitizers.sanitizeUsername(value)
+        val normalized = sanitized.trim().lowercase()
         _uiState.update {
             it.copy(
-                username = value,
+                username = sanitized,
                 usernameError = null,
                 errorMessage = null,
                 remainingLockSeconds = computeRemainingSeconds(normalized)
@@ -177,20 +184,24 @@ class AuthViewModel(
     fun switchToFullLogin() {
         if (_uiState.value.isLoading) return
         val biometricEnabled = _uiState.value.biometricEnabled
+        val isBiometricAvailable = _uiState.value.isBiometricAvailable
         viewModelScope.launch {
             authRepository.signOut()
             _uiState.value = AuthUiState(
                 mode = AuthMode.LOGIN,
-                biometricEnabled = biometricEnabled
+                biometricEnabled = biometricEnabled,
+                isBiometricAvailable = isBiometricAvailable
             )
         }
     }
 
     fun resetToLogin() {
         val biometricEnabled = _uiState.value.biometricEnabled
+        val isBiometricAvailable = _uiState.value.isBiometricAvailable
         _uiState.value = AuthUiState(
             mode = AuthMode.LOGIN,
-            biometricEnabled = biometricEnabled
+            biometricEnabled = biometricEnabled,
+            isBiometricAvailable = isBiometricAvailable
         )
     }
 
@@ -206,20 +217,22 @@ class AuthViewModel(
             return
         }
 
-        val usernameErr = if (!current.isQuickUnlock && targetUsername.length < 2) {
-            "Enter a username (at least 2 characters)"
-        } else {
-            null
+        val usernameErr = when {
+            current.isQuickUnlock -> null
+            targetUsername.isBlank() -> "Username is required"
+            targetUsername.length < 2 -> "Username must be at least 2 characters"
+            else -> null
         }
-        val pinErr = if (!current.pin.matches(Regex("^\\d{$PIN_LENGTH}$"))) {
-            "Enter a 4-digit PIN"
-        } else {
-            null
+        val pinErr = when {
+            current.pin.isBlank() -> "PIN is required"
+            !current.pin.matches(Regex("^\\d{$PIN_LENGTH}$")) -> "Enter a 4-digit PIN"
+            else -> null
         }
-        val confirmPinErr = if (current.mode == AuthMode.SIGN_UP && current.confirmPin != current.pin) {
-            "PINs do not match"
-        } else {
-            null
+        val confirmPinErr = when {
+            current.mode != AuthMode.SIGN_UP -> null
+            current.confirmPin.isBlank() -> "Confirm your PIN"
+            current.confirmPin != current.pin -> "PINs do not match"
+            else -> null
         }
 
         if (usernameErr != null || pinErr != null || confirmPinErr != null) {

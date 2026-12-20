@@ -7,6 +7,7 @@ data class SettingsState(
     val username: String = "",
     val usernameDraft: String = "",
     val isEditingProfile: Boolean = false,
+    val displayNameError: String? = null,
     val profileSavedMessage: String? = null,
     val biometricEnabled: Boolean = true,
     val isBiometricSupported: Boolean = false,

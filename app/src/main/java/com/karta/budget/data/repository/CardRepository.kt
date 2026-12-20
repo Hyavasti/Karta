@@ -43,16 +43,19 @@ class CardRepository(
             }
         }
 
-    suspend fun saveCard(card: CardEntity): Long =
-        cardDao.upsert(
+    suspend fun saveCard(card: CardEntity): Long {
+        val id = cardDao.upsert(
             card.copy(
                 updatedAt = System.currentTimeMillis(),
                 isDeleted = false
             )
-        ).also { onLocalMutation() }
+        )
+        runCatching { onLocalMutation() }
+        return id
+    }
 
     suspend fun deleteCard(cardId: Long) {
         cardDao.softDeleteById(cardId, System.currentTimeMillis())
-        onLocalMutation()
+        runCatching { onLocalMutation() }
     }
 }

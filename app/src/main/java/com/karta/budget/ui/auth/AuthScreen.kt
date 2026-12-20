@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.karta.budget.R
+import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.LoadingOverlay
 import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
@@ -618,8 +619,19 @@ private fun FullAuthLayout(
                             )
                         },
                         isError = state.usernameError != null,
-                        supportingText = state.usernameError?.let { error ->
-                            { Text(text = error, color = KartaError) }
+                        supportingText = when {
+                            state.usernameError != null -> {
+                                { Text(text = state.usernameError, color = KartaError) }
+                            }
+                            state.mode == AuthMode.SIGN_UP -> {
+                                {
+                                    Text(
+                                        text = "${state.username.length}/${InputSanitizers.MAX_USERNAME_LENGTH}",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            else -> null
                         },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),

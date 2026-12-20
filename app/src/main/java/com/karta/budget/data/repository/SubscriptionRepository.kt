@@ -25,16 +25,19 @@ class SubscriptionRepository(
     ): List<SubscriptionEntity> =
         subscriptionDao.getSubscriptionsDueForReminder(nowMillis)
 
-    suspend fun saveSubscription(subscription: SubscriptionEntity): Long =
-        subscriptionDao.upsert(
+    suspend fun saveSubscription(subscription: SubscriptionEntity): Long {
+        val id = subscriptionDao.upsert(
             subscription.copy(
                 updatedAt = System.currentTimeMillis(),
                 isDeleted = false
             )
-        ).also { onLocalMutation() }
+        )
+        runCatching { onLocalMutation() }
+        return id
+    }
 
     suspend fun deleteSubscription(subscriptionId: Long) {
         subscriptionDao.softDeleteById(subscriptionId, System.currentTimeMillis())
-        onLocalMutation()
+        runCatching { onLocalMutation() }
     }
 }

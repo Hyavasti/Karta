@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -124,9 +125,10 @@ fun KartaNavHost(
     val isBackgroundSyncing by cloudSyncRepository.isBackgroundPulling.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val screenWidth = maxWidth
         val useRail = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
-            maxWidth >= 600.dp
-        val isNarrowPhone = maxWidth < 390.dp
+            screenWidth >= 600.dp
+        val isNarrowPhone = screenWidth < 390.dp
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -170,7 +172,7 @@ fun KartaNavHost(
                                 val selected = currentRoute == destination.route
                                 NavigationBarItem(
                                     selected = selected,
-                                    alwaysShowLabel = !isNarrowPhone,
+                                    alwaysShowLabel = true,
                                     onClick = {
                                         navController.navigate(destination.route) {
                                             popUpTo(navController.graph.findStartDestination().id) {
@@ -184,12 +186,21 @@ fun KartaNavHost(
                                         Icon(
                                             imageVector = destination.icon,
                                             contentDescription = destination.label,
-                                            modifier = Modifier.size(if (isNarrowPhone) 20.dp else 24.dp)
+                                            modifier = Modifier.size(if (isNarrowPhone) 20.dp else 22.dp)
                                         )
                                     },
                                     label = {
+                                        val labelFontSize = when {
+                                            screenWidth < 360.dp -> 9.5.sp
+                                            screenWidth < 420.dp -> 10.5.sp
+                                            else -> 11.sp
+                                        }
                                         Text(
                                             text = destination.label,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = labelFontSize,
+                                                letterSpacing = (-0.2).sp
+                                            ),
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis

@@ -156,8 +156,8 @@ fun AddSubscriptionBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
             Text(
                 text = "New Subscription",
@@ -390,8 +390,6 @@ fun AddSubscriptionBottomSheet(
                     color = MaterialTheme.colorScheme.error
                 )
             }
-
-            Spacer(modifier = Modifier.height(4.dp))
 
             Button(
                 onClick = {

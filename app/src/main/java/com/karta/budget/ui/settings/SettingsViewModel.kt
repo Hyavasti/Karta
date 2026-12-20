@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CloudSyncRepository
+import com.karta.budget.domain.validation.InputSanitizers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ class SettingsViewModel(
 
     private val isEditingProfile = MutableStateFlow(false)
     private val usernameDraft = MutableStateFlow<String?>(null)
+    private val displayNameError = MutableStateFlow<String?>(null)
     private val savedMessage = MutableStateFlow<String?>(null)
     private val showSignOutConfirmDialog = MutableStateFlow(false)
     private val isSyncing = MutableStateFlow(false)
@@ -56,22 +58,42 @@ class SettingsViewModel(
         )
     }
 
+    private data class ProfileEditUiState(
+        val isEditing: Boolean,
+        val draft: String?,
+        val nameError: String?,
+        val savedMsg: String?
+    )
+
+    private val profileEditUiFlow = combine(
+        isEditingProfile,
+        usernameDraft,
+        displayNameError,
+        savedMessage
+    ) { editing, draft, nameErr, message ->
+        ProfileEditUiState(
+            isEditing = editing,
+            draft = draft,
+            nameError = nameErr,
+            savedMsg = message
+        )
+    }
+
     val uiState: StateFlow<SettingsState> =
         combine(
             preferencesRepository.preferencesFlow,
-            isEditingProfile,
-            usernameDraft,
-            savedMessage,
+            profileEditUiFlow,
             signOutUiFlow
-        ) { prefs, editing, nameDraft, message, signOutUi ->
+        ) { prefs, profileUi, signOutUi ->
             SettingsState(
                 themeMode = prefs.themeMode,
                 accentColor = prefs.accentColor,
                 currency = prefs.currency,
                 username = prefs.effectiveDisplayName,
-                usernameDraft = nameDraft ?: prefs.effectiveDisplayName,
-                isEditingProfile = editing,
-                profileSavedMessage = message,
+                usernameDraft = profileUi.draft ?: prefs.effectiveDisplayName,
+                isEditingProfile = profileUi.isEditing,
+                displayNameError = profileUi.nameError,
+                profileSavedMessage = profileUi.savedMsg,
                 biometricEnabled = prefs.biometricEnabled,
                 isBiometricSupported = isBiometricSupported,
                 lastSyncedTimestamp = prefs.lastSyncedTimestamp,
@@ -113,26 +135,34 @@ class SettingsViewModel(
     }
 
     fun startEditingProfile() {
-        usernameDraft.value = uiState.value.username
+        usernameDraft.value = InputSanitizers.sanitizeDisplayName(uiState.value.username)
+        displayNameError.value = null
         savedMessage.value = null
         isEditingProfile.value = true
     }
 
     fun cancelEditingProfile() {
         usernameDraft.value = null
+        displayNameError.value = null
         isEditingProfile.value = false
     }
 
     fun onUsernameDraftChange(value: String) {
-        usernameDraft.value = value
+        usernameDraft.value = InputSanitizers.sanitizeDisplayName(value)
+        displayNameError.value = null
     }
 
     fun saveProfile() {
-        val name = usernameDraft.value ?: uiState.value.username
+        val trimmed = (usernameDraft.value ?: uiState.value.username).trim()
+        if (trimmed.isBlank()) {
+            displayNameError.value = "Display name is required"
+            return
+        }
         savedMessageDismissJob?.cancel()
         viewModelScope.launch {
-            preferencesRepository.updateDisplayName(name)
+            preferencesRepository.updateDisplayName(trimmed)
             usernameDraft.value = null
+            displayNameError.value = null
             isEditingProfile.value = false
             savedMessage.value = "Display name updated"
             savedMessageDismissJob = launch {

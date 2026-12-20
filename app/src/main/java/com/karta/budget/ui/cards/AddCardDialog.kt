@@ -263,19 +263,19 @@ fun AddCardDialog(
                             val trimmedName = cardName.trim()
 
                             nameError = when {
-                                trimmedName.isBlank() -> "Enter a card name"
+                                trimmedName.isBlank() -> "Card name is required"
                                 trimmedName.length > InputSanitizers.MAX_CARD_NAME_LENGTH -> "Max ${InputSanitizers.MAX_CARD_NAME_LENGTH} characters"
                                 else -> null
                             }
-                            digitsError = if (lastFour.length != 4) "4 digits" else null
+                            digitsError = if (lastFour.length != 4) "4 digits required" else null
                             expirationError = if (!ExpirationDateVisualTransformation.isValidMmYy(expirationDigits)) {
-                                "Valid MM/YY"
+                                "Valid MM/YY required"
                             } else {
                                 null
                             }
                             limitError = InputSanitizers.validateWholeAmount(
                                 input = limitInput,
-                                emptyMessage = "Enter a spending limit"
+                                emptyMessage = "Spending limit is required"
                             )
 
                             if (

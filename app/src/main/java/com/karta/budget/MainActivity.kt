@@ -11,12 +11,16 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.karta.budget.data.auth.BiometricAuthHelper
@@ -110,8 +114,21 @@ class MainActivity : FragmentActivity() {
                 }
 
                 val canEnterApp = prefs.isSignedIn && isUnlockedForSession
-                val isBiometricAvailable = remember {
-                    BiometricAuthHelper.isBiometricAvailable(this@MainActivity)
+                val lifecycleOwner = LocalLifecycleOwner.current
+                var isBiometricAvailable by remember {
+                    mutableStateOf(BiometricAuthHelper.isBiometricAvailable(this@MainActivity))
+                }
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            isBiometricAvailable = BiometricAuthHelper.isBiometricAvailable(this@MainActivity)
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                LaunchedEffect(isBiometricAvailable) {
+                    authViewModel.syncBiometricAvailability(isBiometricAvailable)
                 }
 
                 KartaTheme(
