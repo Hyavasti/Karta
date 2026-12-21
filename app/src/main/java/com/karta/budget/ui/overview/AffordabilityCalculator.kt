@@ -22,11 +22,20 @@ data class SafeToSpendSummary(
     val budgetCycleType: BudgetCycleType = BudgetCycleType.END_OF_MONTH
 )
 
+enum class AffordabilityAccountKind {
+    CASH,
+    EWALLET,
+    DEBIT_CARD,
+    CREDIT_CARD
+}
+
 data class MethodAffordability(
     val id: String,
     val label: String,
+    val kind: AffordabilityAccountKind,
     val canAfford: Boolean,
     val remainingOrShortfall: Double,
+    val signedRemaining: Double,
     val isCard: Boolean = false
 )
 
@@ -35,6 +44,7 @@ data class AffordabilitySimulationResult(
     val cashResult: MethodAffordability,
     val eWalletResults: List<MethodAffordability>,
     val cardResults: List<MethodAffordability>,
+    val sortedResults: List<MethodAffordability>,
     val upcomingBillsShortfall: Double
 )
 
@@ -126,8 +136,10 @@ object AffordabilityCalculator {
         val cashResult = MethodAffordability(
             id = "cash",
             label = "Cash",
+            kind = AffordabilityAccountKind.CASH,
             canAfford = cashAfter >= 0.0,
-            remainingOrShortfall = kotlin.math.abs(cashAfter)
+            remainingOrShortfall = kotlin.math.abs(cashAfter),
+            signedRemaining = cashAfter
         )
 
         val eWalletResults = eWallets.map { wallet ->
@@ -135,8 +147,10 @@ object AffordabilityCalculator {
             MethodAffordability(
                 id = "ewallet_${wallet.eWallet.id}",
                 label = wallet.eWallet.displayName(),
+                kind = AffordabilityAccountKind.EWALLET,
                 canAfford = after >= 0.0,
-                remainingOrShortfall = kotlin.math.abs(after)
+                remainingOrShortfall = kotlin.math.abs(after),
+                signedRemaining = after
             )
         }
 
@@ -145,11 +159,35 @@ object AffordabilityCalculator {
             MethodAffordability(
                 id = "card_${summary.card.id}",
                 label = "${summary.card.cardName} • ${summary.card.lastFourDigits}",
+                kind = if (summary.card.isDebit) {
+                    AffordabilityAccountKind.DEBIT_CARD
+                } else {
+                    AffordabilityAccountKind.CREDIT_CARD
+                },
                 canAfford = after >= 0.0,
                 remainingOrShortfall = kotlin.math.abs(after),
+                signedRemaining = after,
                 isCard = !summary.card.isDebit
             )
         }
+
+        val allMethods = listOf(cashResult) + eWalletResults + cardResults
+        val sortedResults = allMethods.sortedWith(
+            compareBy<MethodAffordability>(
+                { item ->
+                    when {
+                        !item.canAfford -> 4
+                        item.kind == AffordabilityAccountKind.CASH ||
+                            item.kind == AffordabilityAccountKind.EWALLET -> 1
+                        item.kind == AffordabilityAccountKind.DEBIT_CARD -> 2
+                        else -> 3
+                    }
+                },
+                { item -> -item.signedRemaining },
+                { item -> if (item.kind == AffordabilityAccountKind.CASH) 0 else 1 },
+                { item -> item.label.lowercase() }
+            )
+        )
 
         val totalDebitCardBalances = cards
             .filter { it.card.isDebit }
@@ -169,6 +207,7 @@ object AffordabilityCalculator {
             cashResult = cashResult,
             eWalletResults = eWalletResults,
             cardResults = cardResults,
+            sortedResults = sortedResults,
             upcomingBillsShortfall = upcomingBillsShortfall
         )
     }

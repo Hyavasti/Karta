@@ -1,11 +1,13 @@
 package com.karta.budget.ui.overview
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,11 +29,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.karta.budget.data.local.dao.EWalletWithSpend
@@ -153,6 +161,19 @@ fun AffordabilityCheckSheet(
                     }
                 }
 
+                if (parsedAmount > 0.0) {
+                    Text(
+                        text = "Sorted: Cash & E-Wallets first when covered",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                val resultsScrollState = rememberScrollState()
+                val scrollbarColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -162,25 +183,23 @@ fun AffordabilityCheckSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .heightIn(max = 320.dp)
+                            .verticalScrollbar(
+                                scrollState = resultsScrollState,
+                                color = scrollbarColor
+                            )
+                            .verticalScroll(resultsScrollState)
+                            .padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        AffordabilityRow(item = result.cashResult)
-
-                        result.eWalletResults.forEach { walletItem ->
-                            HorizontalDivider(
-                                thickness = KartaHairlineBorderWidth,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            AffordabilityRow(item = walletItem)
-                        }
-
-                        result.cardResults.forEach { cardItem ->
-                            HorizontalDivider(
-                                thickness = KartaHairlineBorderWidth,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            AffordabilityRow(item = cardItem)
+                        result.sortedResults.forEachIndexed { index, item ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    thickness = KartaHairlineBorderWidth,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            }
+                            AffordabilityRow(item = item)
                         }
                     }
                 }
@@ -213,28 +232,55 @@ private fun AffordabilityRow(item: MethodAffordability) {
         else -> "Short by ${currency.format(item.remainingOrShortfall)}"
     }
     val statusColor = if (item.canAfford) KartaSuccess else KartaError
+    val statusStyle = if (statusText.length >= 34) {
+        MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp)
+    } else {
+        MaterialTheme.typography.bodySmall
+    }
 
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = item.label,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(0.42f)
-                .padding(end = 8.dp)
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = statusText,
-            style = MaterialTheme.typography.labelMedium,
+            style = statusStyle,
             color = statusColor,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+private fun Modifier.verticalScrollbar(
+    scrollState: ScrollState,
+    color: Color
+): Modifier = drawWithContent {
+    drawContent()
+    if (scrollState.maxValue > 0) {
+        val viewportHeight = size.height
+        val totalHeight = viewportHeight + scrollState.maxValue
+        val thumbHeight = ((viewportHeight / totalHeight) * viewportHeight)
+            .coerceAtLeast(24.dp.toPx())
+            .coerceAtMost(viewportHeight)
+        val scrollFraction = scrollState.value.toFloat() / scrollState.maxValue.toFloat()
+        val thumbOffsetY = scrollFraction * (viewportHeight - thumbHeight)
+        val barWidth = 3.5.dp.toPx()
+        val rightInset = 4.dp.toPx()
+
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(x = size.width - barWidth - rightInset, y = thumbOffsetY),
+            size = Size(width = barWidth, height = thumbHeight),
+            cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
         )
     }
 }
