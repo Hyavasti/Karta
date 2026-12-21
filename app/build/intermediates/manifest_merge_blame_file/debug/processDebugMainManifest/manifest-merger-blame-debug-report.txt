@@ -60,16 +60,16 @@
 33-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:10:9-54
 34        android:supportsRtl="true"
 34-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:12:9-35
-35        android:theme="@android:style/Theme.Material.Light.NoActionBar" >
-35-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:13:9-72
+35        android:theme="@style/Theme.Karta" >
+35-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:13:9-43
 36        <activity
 36-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:14:9-22:20
 37            android:name="com.karta.budget.MainActivity"
 37-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:15:13-41
 38            android:exported="true"
 38-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:16:13-36
-39            android:theme="@android:style/Theme.Material.Light.NoActionBar" >
-39-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:17:13-76
+39            android:theme="@style/Theme.Karta" >
+39-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:17:13-47
 40            <intent-filter>
 40-->S:\Projects\Karta\app\src\main\AndroidManifest.xml:18:13-21:29
 41                <action android:name="android.intent.action.MAIN" />

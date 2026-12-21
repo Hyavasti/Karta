@@ -6,18 +6,30 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -95,46 +107,45 @@ class MainActivity : FragmentActivity() {
                 )
             }
 
-            if (prefs == null) {
-                KartaTheme {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
-                    )
-                }
-            } else {
-                var isUnlockedForSession by remember { mutableStateOf(false) }
-                val authViewModel: AuthViewModel = viewModel(
-                    factory = AuthViewModel.provideFactory(authRepository)
-                )
+            var isAuthReady by remember { mutableStateOf(false) }
+            var isUnlockedForSession by remember { mutableStateOf(false) }
+            val authViewModel: AuthViewModel = viewModel(
+                factory = AuthViewModel.provideFactory(authRepository)
+            )
 
-                LaunchedEffect(prefs.isSignedIn, prefs.rememberedUsername, prefs.biometricEnabled) {
+            val lifecycleOwner = LocalLifecycleOwner.current
+            var isBiometricAvailable by remember {
+                mutableStateOf(BiometricAuthHelper.isBiometricAvailable(this@MainActivity))
+            }
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        isBiometricAvailable = BiometricAuthHelper.isBiometricAvailable(this@MainActivity)
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            LaunchedEffect(prefs, isBiometricAvailable) {
+                if (prefs != null) {
                     authViewModel.syncRememberedUsername(prefs.rememberedUsername)
                     authViewModel.syncBiometricPreference(prefs.biometricEnabled)
+                    authViewModel.syncBiometricAvailability(isBiometricAvailable)
                     if (!prefs.isSignedIn) {
                         isUnlockedForSession = false
                         authViewModel.resetToLogin()
                     }
+                    isAuthReady = true
                 }
+            }
 
+            if (!isAuthReady || prefs == null) {
+                KartaTheme(themeMode = ThemeMode.DARK) {
+                    KartaBootLoader()
+                }
+            } else {
                 val canEnterApp = prefs.isSignedIn && isUnlockedForSession
-                val lifecycleOwner = LocalLifecycleOwner.current
-                var isBiometricAvailable by remember {
-                    mutableStateOf(BiometricAuthHelper.isBiometricAvailable(this@MainActivity))
-                }
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            isBiometricAvailable = BiometricAuthHelper.isBiometricAvailable(this@MainActivity)
-                        }
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-                }
-                LaunchedEffect(isBiometricAvailable) {
-                    authViewModel.syncBiometricAvailability(isBiometricAvailable)
-                }
 
                 KartaTheme(
                     themeMode = prefs.themeMode,
@@ -207,6 +218,35 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun KartaBootLoader() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ComposeColor(0xFF0F1117)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.karta_icon),
+                contentDescription = "Karta",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+            )
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                color = ComposeColor(0xFF3B82F6),
+                strokeWidth = 2.5.dp
+            )
         }
     }
 }

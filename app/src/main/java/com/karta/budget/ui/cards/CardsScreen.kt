@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.karta.budget.domain.model.CardSummary
 import com.karta.budget.ui.overview.AffordabilityCalculator
 import com.karta.budget.ui.theme.KartaError
@@ -106,11 +108,20 @@ fun CardsScreen(
                 val bestCard = remember(summaries) {
                     AffordabilityCalculator.findBestCardToday(summaries)
                 }
+                val debitCards = summaries.filter { it.card.isDebit }
+                val creditCards = summaries.filter { !it.card.isDebit }
+                val debitAvailable = debitCards.sumOf { it.remainingLimit }
+                val creditAvailable = creditCards.sumOf { it.remainingLimit }
+
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CardsSummaryHeader(
                         totalCards = summaries.size,
                         combinedLimit = combinedLimit,
-                        totalSpent = totalSpent
+                        totalSpent = totalSpent,
+                        debitAvailable = debitAvailable,
+                        debitCount = debitCards.size,
+                        creditAvailable = creditAvailable,
+                        creditCount = creditCards.size
                     )
                     bestCard?.let { best ->
                         Surface(
@@ -236,7 +247,11 @@ fun CardsScreen(
 private fun CardsSummaryHeader(
     totalCards: Int,
     combinedLimit: Double,
-    totalSpent: Double
+    totalSpent: Double,
+    debitAvailable: Double,
+    debitCount: Int,
+    creditAvailable: Double,
+    creditCount: Int
 ) {
     val currency = LocalAppCurrency.current
 
@@ -246,27 +261,55 @@ private fun CardsSummaryHeader(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SummaryMetric(
-                label = "Total Cards",
-                value = totalCards.toString(),
-                modifier = Modifier.weight(0.8f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SummaryMetric(
+                    label = "Total Cards",
+                    value = totalCards.toString(),
+                    modifier = Modifier.weight(0.68f)
+                )
+                SummaryMetric(
+                    label = "Combined Limit",
+                    value = currency.format(combinedLimit),
+                    modifier = Modifier.weight(1.22f)
+                )
+                SummaryMetric(
+                    label = "Total Spent",
+                    value = currency.format(totalSpent),
+                    modifier = Modifier.weight(1.10f)
+                )
+            }
+
+            HorizontalDivider(
+                thickness = KartaHairlineBorderWidth,
+                color = MaterialTheme.colorScheme.outline
             )
-            SummaryMetric(
-                label = "Combined Limit",
-                value = currency.format(combinedLimit),
-                modifier = Modifier.weight(1.1f)
-            )
-            SummaryMetric(
-                label = "Total Spent",
-                value = currency.format(totalSpent),
-                modifier = Modifier.weight(1.1f)
-            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SummaryMetric(
+                    label = "Debit Available",
+                    value = currency.format(debitAvailable),
+                    caption = if (debitCount == 1) "1 debit card" else "$debitCount debit cards",
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryMetric(
+                    label = "Credit Available",
+                    value = currency.format(creditAvailable),
+                    caption = if (creditCount == 1) "1 credit card" else "$creditCount credit cards",
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -275,23 +318,42 @@ private fun CardsSummaryHeader(
 private fun SummaryMetric(
     label: String,
     value: String,
+    caption: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val valueStyle = when {
+        value.length >= 13 -> KartaNumericTextStyles.rowAmount.copy(fontSize = 11.5.sp)
+        value.length >= 10 -> KartaNumericTextStyles.rowAmount.copy(fontSize = 13.sp)
+        else -> KartaNumericTextStyles.rowAmount
+    }
+
     Column(modifier = modifier) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            style = KartaNumericTextStyles.rowAmount,
+            style = valueStyle,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
+        if (caption != null) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
