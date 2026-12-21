@@ -27,14 +27,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
@@ -63,6 +67,7 @@ fun OverviewScreen(
     onCategoryFilterSelected: (OverviewCategoryFilter) -> Unit,
     onClearCategoryFilter: () -> Unit,
     onExecuteTransfer: (String, String?, String, String?, Double, Double, String?) -> Unit,
+    onVerifyPin: suspend (String) -> Result<Unit>,
     onAddCoolingItem: (String, Double, String) -> Unit,
     onSkipWishlistItem: (WishlistEntity) -> Unit,
     onBuyWishlistItem: (WishlistEntity) -> Unit,
@@ -71,6 +76,8 @@ fun OverviewScreen(
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     var showAffordabilitySheet by remember { mutableStateOf(false) }
     var showTransferSheet by remember { mutableStateOf(false) }
     var showWishlistSheet by remember { mutableStateOf(false) }
@@ -97,24 +104,24 @@ fun OverviewScreen(
                     item(key = "header_land") {
                         OverviewHeader(
                             username = username,
-                            modifier = Modifier.padding(horizontal = 20.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
                     item(key = "safe_to_spend_land") {
                         SafeToSpendCard(
                             summary = uiState.safeToSpend,
+                            streakDays = uiState.noSpendStreakDays,
                             onCheckAffordabilityClick = { showAffordabilitySheet = true },
-                            modifier = Modifier.padding(horizontal = 20.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
-                    item(key = "streak_badge_land") {
+                    item(key = "quick_actions_land") {
                         val coolingCount = uiState.wishlistItems.count { it.status == WishlistEntity.STATUS_COOLING }
-                        NoSpendStreakBadge(
-                            streakDays = uiState.noSpendStreakDays,
+                        OverviewQuickActionsRow(
                             coolingCount = coolingCount,
                             onTransferClick = { showTransferSheet = true },
                             onWishlistClick = { showWishlistSheet = true },
-                            modifier = Modifier.padding(horizontal = 20.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
                     if (uiState.unpaidSplits.isNotEmpty()) {
@@ -123,20 +130,20 @@ fun OverviewScreen(
                                 unpaidSplits = uiState.unpaidSplits,
                                 eWallets = uiState.eWalletsWithSpend,
                                 onMarkPaid = onMarkSplitPaid,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
                     when (val content = uiState.content) {
                         OverviewContentState.Loading -> item(key = "loading_chart_land") {
-                            OverviewChartSkeleton(modifier = Modifier.padding(horizontal = 20.dp))
+                            OverviewChartSkeleton(modifier = Modifier.padding(horizontal = 16.dp))
                         }
 
                         is OverviewContentState.Error -> item(key = "error_land") {
                             OverviewErrorState(
                                 message = content.message,
                                 onRetry = onRetry,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
 
@@ -150,7 +157,7 @@ fun OverviewScreen(
                                 selectedCategory = uiState.selectedCategory,
                                 onTimeRangeSelected = onTimeRangeSelected,
                                 onCategoryFilterSelected = onCategoryFilterSelected,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
 
@@ -164,7 +171,7 @@ fun OverviewScreen(
                                 selectedCategory = uiState.selectedCategory,
                                 onTimeRangeSelected = onTimeRangeSelected,
                                 onCategoryFilterSelected = onCategoryFilterSelected,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
@@ -182,7 +189,7 @@ fun OverviewScreen(
                         OverviewContentState.Loading -> item(key = "loading_list_land") {
                             ListCardSkeleton(
                                 count = 4,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
 
@@ -196,7 +203,7 @@ fun OverviewScreen(
                                     selectedRange = uiState.selectedRange,
                                     onClearCategoryFilter = onClearCategoryFilter,
                                     onExpandTimeRange = { onTimeRangeSelected(TimeRangeFilter.LAST_30_DAYS) },
-                                    modifier = Modifier.padding(horizontal = 20.dp)
+                                    modifier = Modifier.padding(horizontal = 16.dp)
                                 )
                             }
                         }
@@ -215,7 +222,7 @@ fun OverviewScreen(
                                 ExpenseListItem(
                                     expense = expense,
                                     cardTag = cardTag,
-                                    modifier = Modifier.padding(horizontal = 20.dp)
+                                    modifier = Modifier.padding(horizontal = 16.dp)
                                 )
                             }
                         }
@@ -227,31 +234,31 @@ fun OverviewScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 16.dp, bottom = 88.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "header") {
                     OverviewHeader(
                         username = username,
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
                 item(key = "safe_to_spend") {
                     SafeToSpendCard(
                         summary = uiState.safeToSpend,
+                        streakDays = uiState.noSpendStreakDays,
                         onCheckAffordabilityClick = { showAffordabilitySheet = true },
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
-                item(key = "streak_badge") {
+                item(key = "quick_actions") {
                     val coolingCount = uiState.wishlistItems.count { it.status == WishlistEntity.STATUS_COOLING }
-                    NoSpendStreakBadge(
-                        streakDays = uiState.noSpendStreakDays,
+                    OverviewQuickActionsRow(
                         coolingCount = coolingCount,
                         onTransferClick = { showTransferSheet = true },
                         onWishlistClick = { showWishlistSheet = true },
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
@@ -261,7 +268,7 @@ fun OverviewScreen(
                             unpaidSplits = uiState.unpaidSplits,
                             eWallets = uiState.eWalletsWithSpend,
                             onMarkPaid = onMarkSplitPaid,
-                            modifier = Modifier.padding(horizontal = 20.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
                 }
@@ -269,12 +276,12 @@ fun OverviewScreen(
                 when (val content = uiState.content) {
                     OverviewContentState.Loading -> {
                         item(key = "loading_chart") {
-                            OverviewChartSkeleton(modifier = Modifier.padding(horizontal = 20.dp))
+                            OverviewChartSkeleton(modifier = Modifier.padding(horizontal = 16.dp))
                         }
                         item(key = "loading_list") {
                             ListCardSkeleton(
                                 count = 4,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
@@ -284,7 +291,7 @@ fun OverviewScreen(
                             OverviewErrorState(
                                 message = content.message,
                                 onRetry = onRetry,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
@@ -300,7 +307,7 @@ fun OverviewScreen(
                                 selectedCategory = uiState.selectedCategory,
                                 onTimeRangeSelected = onTimeRangeSelected,
                                 onCategoryFilterSelected = onCategoryFilterSelected,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
 
@@ -311,7 +318,7 @@ fun OverviewScreen(
                                 selectedRange = uiState.selectedRange,
                                 onClearCategoryFilter = onClearCategoryFilter,
                                 onExpandTimeRange = { onTimeRangeSelected(TimeRangeFilter.LAST_30_DAYS) },
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
@@ -327,7 +334,7 @@ fun OverviewScreen(
                                 selectedCategory = uiState.selectedCategory,
                                 onTimeRangeSelected = onTimeRangeSelected,
                                 onCategoryFilterSelected = onCategoryFilterSelected,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
 
@@ -344,7 +351,7 @@ fun OverviewScreen(
                             ExpenseListItem(
                                 expense = expense,
                                 cardTag = cardTag,
-                                modifier = Modifier.padding(horizontal = 20.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
@@ -368,8 +375,16 @@ fun OverviewScreen(
             availableCash = uiState.availableCashBalance,
             eWallets = uiState.eWalletsWithSpend,
             cards = uiState.cardSummaries,
+            transfers = uiState.transfers,
+            isBiometricEnabled = uiState.isBiometricEnabled,
+            onVerifyPin = onVerifyPin,
             onDismiss = { showTransferSheet = false },
-            onConfirmTransfer = onExecuteTransfer
+            onConfirmTransfer = { fromType, fromId, toType, toId, amount, feeAmount, note ->
+                onExecuteTransfer(fromType, fromId, toType, toId, amount, feeAmount, note)
+                scope.launch {
+                    snackbarHostState.showSnackbar("Transfer completed")
+                }
+            }
         )
     }
 
@@ -384,6 +399,15 @@ fun OverviewScreen(
             },
             onSkipIt = onSkipWishlistItem,
             onDismiss = { showWishlistSheet = false }
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 84.dp)
         )
     }
 }

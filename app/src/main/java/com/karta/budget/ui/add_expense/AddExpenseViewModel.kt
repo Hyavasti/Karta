@@ -9,6 +9,7 @@ import com.karta.budget.data.repository.CashRepository
 import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
 import com.karta.budget.data.repository.SplitRepository
+import com.karta.budget.data.repository.WishlistRepository
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.PaymentMethodType
@@ -28,7 +29,8 @@ class AddExpenseViewModel(
     private val cardRepository: CardRepository,
     private val cashRepository: CashRepository,
     private val eWalletRepository: EWalletRepository,
-    private val splitRepository: SplitRepository
+    private val splitRepository: SplitRepository,
+    private val wishlistRepository: WishlistRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AddExpenseState())
@@ -211,11 +213,12 @@ class AddExpenseViewModel(
         }
     }
 
-    fun prefillForWishlist(title: String, price: Double) {
+    fun prefillForWishlist(wishlistItemId: String, title: String, price: Double) {
         val whole = price.toLong().coerceAtLeast(1L).toString()
         _state.update {
             it.copy(
                 step = AddExpenseStep.DETAILS,
+                pendingWishlistItemId = wishlistItemId,
                 titleInput = InputSanitizers.sanitizeExpenseTitle(title),
                 amountInput = whole,
                 amountError = null,
@@ -322,6 +325,10 @@ class AddExpenseViewModel(
                     )
                 }
 
+                current.pendingWishlistItemId?.let { wishlistId ->
+                    wishlistRepository.markBoughtById(wishlistId)
+                }
+
                 _state.value = AddExpenseState(
                     availableCards = current.availableCards,
                     cardSummaries = current.cardSummaries,
@@ -356,7 +363,8 @@ class AddExpenseViewModel(
             cardRepository: CardRepository,
             cashRepository: CashRepository,
             eWalletRepository: EWalletRepository,
-            splitRepository: SplitRepository
+            splitRepository: SplitRepository,
+            wishlistRepository: WishlistRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -366,7 +374,8 @@ class AddExpenseViewModel(
                         cardRepository = cardRepository,
                         cashRepository = cashRepository,
                         eWalletRepository = eWalletRepository,
-                        splitRepository = splitRepository
+                        splitRepository = splitRepository,
+                        wishlistRepository = wishlistRepository
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

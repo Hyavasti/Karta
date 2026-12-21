@@ -91,6 +91,30 @@ class AuthRepository(
         cloudSyncRepository.triggerBackgroundPull()
     }
 
+    suspend fun verifyPin(pin: String): Result<Unit> = runCatching {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        val username = prefs.username.trim().lowercase()
+        val trimmedPin = pin.trim()
+        require(username.length >= 2) { "No active account found." }
+        require(trimmedPin.matches(Regex("^\\d{4}$"))) { "Enter a 4-digit MPIN." }
+
+        try {
+            api.registerOrLogin(
+                AuthRequest(
+                    username = username,
+                    syncPin = trimmedPin,
+                    mode = AuthMode.LOGIN.apiValue
+                )
+            )
+        } catch (e: HttpException) {
+            if (e.code() == 429) {
+                val (msg, retryAfter) = parseRateLimitError(e)
+                throw RateLimitException(retryAfter, msg)
+            }
+            throw IllegalStateException("Invalid MPIN. Please try again.")
+        }
+    }
+
     suspend fun signOut() {
         cloudSyncRepository.cancelPendingForegroundPush()
         CloudSyncWorker.cancelAllSyncWork(context)

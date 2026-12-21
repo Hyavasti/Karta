@@ -3,6 +3,7 @@ package com.karta.budget.ui.overview
 import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.ExpenseEntity
 import com.karta.budget.data.local.entity.SplitEntity
+import com.karta.budget.data.local.entity.TransferEntity
 import com.karta.budget.data.local.entity.WishlistEntity
 import com.karta.budget.domain.model.CardSummary
 import com.karta.budget.domain.model.CategoryTotal
@@ -37,6 +38,8 @@ data class OverviewUiState(
     val wishlistItems: List<WishlistEntity> = emptyList(),
     val savedByWaitingTotal: Double = 0.0,
     val unpaidSplits: List<SplitEntity> = emptyList(),
+    val transfers: List<TransferEntity> = emptyList(),
+    val isBiometricEnabled: Boolean = true,
     val content: OverviewContentState = OverviewContentState.Loading
 ) {
     val selectedCategory: ExpenseCategory?

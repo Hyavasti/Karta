@@ -7,17 +7,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
@@ -30,7 +35,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -39,6 +46,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.fragment.app.FragmentActivity
+import com.karta.budget.data.auth.BiometricAuthHelper
 import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.TransferEntity
 import com.karta.budget.domain.model.CardSummary
@@ -61,6 +70,9 @@ fun TransferSheet(
     availableCash: Double,
     eWallets: List<EWalletWithSpend>,
     cards: List<CardSummary>,
+    transfers: List<TransferEntity>,
+    isBiometricEnabled: Boolean,
+    onVerifyPin: suspend (String) -> Result<Unit>,
     onDismiss: () -> Unit,
     onConfirmTransfer: (
         fromType: String,
@@ -73,6 +85,7 @@ fun TransferSheet(
     ) -> Unit
 ) {
     val currency = LocalAppCurrency.current
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -117,8 +130,11 @@ fun TransferSheet(
     }
 
     var selectedFrom by remember(fromOptions) { mutableStateOf(fromOptions.first()) }
-    var selectedTo by remember(toOptions) {
-        mutableStateOf(toOptions.firstOrNull { it.type != selectedFrom.type || it.id != selectedFrom.id } ?: toOptions.first())
+    val filteredToOptions = remember(toOptions, selectedFrom) {
+        toOptions.filter { it.type != selectedFrom.type || it.id != selectedFrom.id }
+    }
+    var selectedTo by remember(filteredToOptions) {
+        mutableStateOf(filteredToOptions.firstOrNull() ?: toOptions.first())
     }
     var amountInput by remember { mutableStateOf("") }
     var feeInput by remember { mutableStateOf("") }
@@ -127,6 +143,9 @@ fun TransferSheet(
     var amountError by remember { mutableStateOf<String?>(null) }
     var destinationError by remember { mutableStateOf<String?>(null) }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var showHistorySheet by remember { mutableStateOf(false) }
+    var pendingDraft by remember { mutableStateOf<TransferDraft?>(null) }
+    var showPinDialog by remember { mutableStateOf(false) }
     var insufficientFundsData by remember { mutableStateOf<Triple<Double, String, Double>?>(null) }
 
     val isDirty = amountInput.isNotBlank() || feeInput.isNotBlank() || noteInput.isNotBlank()
@@ -159,11 +178,27 @@ fun TransferSheet(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Wallet Transfer",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Wallet Transfer",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    IconButton(
+                        onClick = { showHistorySheet = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.History,
+                            contentDescription = "Transfer History",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
                 // From selector
                 var fromExpanded by remember { mutableStateOf(false) }
@@ -199,6 +234,12 @@ fun TransferSheet(
                                     text = { Text(option.label) },
                                     onClick = {
                                         selectedFrom = option
+                                        if (selectedTo.type == option.type && selectedTo.id == option.id) {
+                                            val nextValid = toOptions.firstOrNull {
+                                                it.type != option.type || it.id != option.id
+                                            }
+                                            if (nextValid != null) selectedTo = nextValid
+                                        }
                                         destinationError = null
                                         fromExpanded = false
                                     }
@@ -245,7 +286,7 @@ fun TransferSheet(
                         onDismissRequest = { toExpanded = false },
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
-                        toOptions.forEach { option ->
+                        filteredToOptions.forEach { option ->
                             DropdownMenuItem(
                                 text = { Text(option.label) },
                                 onClick = {
@@ -395,16 +436,17 @@ fun TransferSheet(
                                 return@Button
                             }
 
-                            onConfirmTransfer(
-                                selectedFrom.type,
-                                selectedFrom.id,
-                                selectedTo.type,
-                                selectedTo.id,
-                                amount,
-                                fee,
-                                noteInput.trim().takeIf { it.isNotEmpty() }
+                            pendingDraft = TransferDraft(
+                                fromType = selectedFrom.type,
+                                fromId = selectedFrom.id,
+                                fromLabel = selectedFrom.label,
+                                toType = selectedTo.type,
+                                toId = selectedTo.id,
+                                toLabel = selectedTo.label,
+                                amount = amount,
+                                feeAmount = fee,
+                                note = noteInput.trim().takeIf { it.isNotEmpty() }
                             )
-                            onDismiss()
                         },
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
@@ -438,6 +480,80 @@ fun TransferSheet(
             paymentMethodLabel = label,
             availableBalance = available,
             onDismiss = { insufficientFundsData = null }
+        )
+    }
+
+    if (showHistorySheet) {
+        TransferHistorySheet(
+            transfers = transfers,
+            eWallets = eWallets,
+            cards = cards,
+            onDismiss = { showHistorySheet = false }
+        )
+    }
+
+    val activeDraft = pendingDraft
+    if (activeDraft != null && !showPinDialog) {
+        TransferConfirmDialog(
+            draft = activeDraft,
+            onEdit = { pendingDraft = null },
+            onConfirmTransfer = {
+                val activity = context as? FragmentActivity
+                val canUseBiometric = isBiometricEnabled &&
+                    activity != null &&
+                    BiometricAuthHelper.isBiometricAvailable(activity)
+
+                if (canUseBiometric && activity != null) {
+                    BiometricAuthHelper.authenticate(
+                        activity = activity,
+                        title = "Approve Transfer",
+                        subtitle = "Confirm moving ${currency.format(activeDraft.totalDeducted)}",
+                        negativeButtonText = "Use MPIN",
+                        onSuccess = {
+                            onConfirmTransfer(
+                                activeDraft.fromType,
+                                activeDraft.fromId,
+                                activeDraft.toType,
+                                activeDraft.toId,
+                                activeDraft.amount,
+                                activeDraft.feeAmount,
+                                activeDraft.note
+                            )
+                            pendingDraft = null
+                            onDismiss()
+                        },
+                        onFallbackToPin = { showPinDialog = true },
+                        onError = { showPinDialog = true }
+                    )
+                } else {
+                    showPinDialog = true
+                }
+            }
+        )
+    }
+
+    if (activeDraft != null && showPinDialog) {
+        TransferPinVerificationDialog(
+            totalDeductedFormatted = currency.format(activeDraft.totalDeducted),
+            onVerifyPin = onVerifyPin,
+            onVerified = {
+                onConfirmTransfer(
+                    activeDraft.fromType,
+                    activeDraft.fromId,
+                    activeDraft.toType,
+                    activeDraft.toId,
+                    activeDraft.amount,
+                    activeDraft.feeAmount,
+                    activeDraft.note
+                )
+                showPinDialog = false
+                pendingDraft = null
+                onDismiss()
+            },
+            onDismiss = {
+                showPinDialog = false
+                pendingDraft = null
+            }
         )
     }
 }

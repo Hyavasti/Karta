@@ -7,6 +7,7 @@ import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.ExpenseEntity
 import com.karta.budget.data.local.entity.SplitEntity
 import com.karta.budget.data.local.entity.SubscriptionEntity
+import com.karta.budget.data.local.entity.TransferEntity
 import com.karta.budget.data.local.entity.WishlistEntity
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
@@ -57,22 +58,25 @@ class OverviewViewModel(
         val availableCash: Double,
         val eWallets: List<EWalletWithSpend>,
         val cards: List<CardSummary>,
-        val safeToSpend: SafeToSpendSummary
+        val safeToSpend: SafeToSpendSummary,
+        val isBiometricEnabled: Boolean
     )
 
     private data class SmartToolsSnapshot(
         val noSpendStreakDays: Int = 0,
         val wishlistItems: List<WishlistEntity> = emptyList(),
         val savedByWaitingTotal: Double = 0.0,
-        val unpaidSplits: List<SplitEntity> = emptyList()
+        val unpaidSplits: List<SplitEntity> = emptyList(),
+        val transfers: List<TransferEntity> = emptyList()
     )
 
     private val smartToolsSnapshotFlow = combine(
         expenseRepository.observeFilteredExpenses(TimeRangeFilter.LAST_30_DAYS),
         wishlistRepository.observeAllItems(),
         wishlistRepository.observeSavedByWaitingTotal(),
-        splitRepository.observeUnpaidSplits()
-    ) { recentExpenses, wishlistItems, savedByWaiting, unpaidSplits ->
+        splitRepository.observeUnpaidSplits(),
+        transferRepository.observeAllTransfers()
+    ) { recentExpenses, wishlistItems, savedByWaiting, unpaidSplits, transfers ->
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val nonEssentialDates = recentExpenses
@@ -91,7 +95,8 @@ class OverviewViewModel(
             noSpendStreakDays = streak,
             wishlistItems = wishlistItems,
             savedByWaitingTotal = savedByWaiting,
-            unpaidSplits = unpaidSplits
+            unpaidSplits = unpaidSplits,
+            transfers = transfers
         )
     }
 
@@ -114,7 +119,8 @@ class OverviewViewModel(
             availableCash = availableCash,
             eWallets = eWallets,
             cards = cards,
-            safeToSpend = safeToSpend
+            safeToSpend = safeToSpend,
+            isBiometricEnabled = prefs.biometricEnabled
         )
     }
 
@@ -188,6 +194,8 @@ class OverviewViewModel(
                     wishlistItems = smartTools.wishlistItems,
                     savedByWaitingTotal = smartTools.savedByWaitingTotal,
                     unpaidSplits = smartTools.unpaidSplits,
+                    transfers = smartTools.transfers,
+                    isBiometricEnabled = snapshot.isBiometricEnabled,
                     content = content
                 )
             }.catch {

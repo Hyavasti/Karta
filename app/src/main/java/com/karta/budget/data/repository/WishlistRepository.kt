@@ -70,6 +70,11 @@ class WishlistRepository(
         runCatching { onLocalMutation() }
     }
 
+    suspend fun markBoughtById(itemId: String) {
+        val existing = wishlistDao.getById(itemId) ?: return
+        markBought(existing)
+    }
+
     suspend fun deleteItem(itemId: String) {
         wishlistDao.softDeleteById(itemId, System.currentTimeMillis())
         runCatching { onLocalMutation() }

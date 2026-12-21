@@ -34,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.karta.budget.data.auth.BiometricAuthHelper
+import com.karta.budget.data.local.entity.WishlistEntity
 import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
@@ -125,6 +127,7 @@ fun KartaNavHost(
     val currentRoute = navBackStackEntry?.destination?.route
 
     var showAddExpenseSheet by remember { mutableStateOf(false) }
+    var pendingWishlistBuy by remember { mutableStateOf<WishlistEntity?>(null) }
     var showAddCashSheet by remember { mutableStateOf(false) }
     var showAddEWalletSheet by remember { mutableStateOf(false) }
     var showAddSubscriptionSheet by remember { mutableStateOf(false) }
@@ -327,16 +330,6 @@ fun KartaNavHost(
                         )
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-                        val addExpenseViewModelForWishlist: AddExpenseViewModel = viewModel(
-                            factory = AddExpenseViewModel.provideFactory(
-                                expenseRepository = expenseRepository,
-                                cardRepository = cardRepository,
-                                cashRepository = cashRepository,
-                                eWalletRepository = eWalletRepository,
-                                splitRepository = splitRepository
-                            )
-                        )
-
                         OverviewScreen(
                             uiState = uiState,
                             username = username,
@@ -344,11 +337,11 @@ fun KartaNavHost(
                             onCategoryFilterSelected = viewModel::selectCategoryFilter,
                             onClearCategoryFilter = viewModel::clearCategoryFilter,
                             onExecuteTransfer = viewModel::executeTransfer,
+                            onVerifyPin = authRepository::verifyPin,
                             onAddCoolingItem = viewModel::addCoolingItem,
                             onSkipWishlistItem = viewModel::skipWishlistItem,
                             onBuyWishlistItem = { item ->
-                                viewModel.buyWishlistItem(item)
-                                addExpenseViewModelForWishlist.prefillForWishlist(item.itemName, item.price)
+                                pendingWishlistBuy = item
                                 showAddExpenseSheet = true
                             },
                             onMarkSplitPaid = viewModel::markSplitPaid,
@@ -482,9 +475,20 @@ fun KartaNavHost(
                 cardRepository = cardRepository,
                 cashRepository = cashRepository,
                 eWalletRepository = eWalletRepository,
-                splitRepository = splitRepository
+                splitRepository = splitRepository,
+                wishlistRepository = wishlistRepository
             )
         )
+        LaunchedEffect(pendingWishlistBuy) {
+            pendingWishlistBuy?.let { item ->
+                addExpenseViewModel.prefillForWishlist(
+                    wishlistItemId = item.id,
+                    title = item.itemName,
+                    price = item.price
+                )
+                pendingWishlistBuy = null
+            }
+        }
         AddExpenseBottomSheet(
             viewModel = addExpenseViewModel,
             onDismiss = { showAddExpenseSheet = false }

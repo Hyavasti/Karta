@@ -43,7 +43,8 @@ fun AddExpenseBottomSheet(
         state.customCategoryInput.isNotBlank() ||
         state.selectedPaymentType != PaymentMethodType.CASH ||
         state.selectedCardId != null ||
-        state.selectedEWalletId != null
+        state.selectedEWalletId != null ||
+        state.pendingWishlistItemId != null
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var showDiscardDialog by remember { mutableStateOf(false) }

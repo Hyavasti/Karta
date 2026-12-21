@@ -22,6 +22,9 @@ object BiometricAuthHelper {
 
     fun authenticate(
         activity: FragmentActivity,
+        title: String = "Unlock Karta",
+        subtitle: String = "Use your fingerprint to sign in",
+        negativeButtonText: String = "Use PIN",
         onSuccess: () -> Unit,
         onFallbackToPin: () -> Unit,
         onError: (String) -> Unit
@@ -46,9 +49,9 @@ object BiometricAuthHelper {
 
         val prompt = BiometricPrompt(activity, executor, callback)
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock Karta")
-            .setSubtitle("Use your fingerprint to sign in")
-            .setNegativeButtonText("Use PIN")
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setNegativeButtonText(negativeButtonText)
             .setAllowedAuthenticators(ALLOWED_AUTHENTICATORS)
             .build()
 

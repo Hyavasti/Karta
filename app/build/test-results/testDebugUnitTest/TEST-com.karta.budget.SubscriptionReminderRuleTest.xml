@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.karta.budget.SubscriptionReminderRuleTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-21T00:38:41" hostname="JRSALUDO" time="0.004">
+<testsuite name="com.karta.budget.SubscriptionReminderRuleTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-21T01:18:54" hostname="JRSALUDO" time="0.004">
   <properties/>
   <testcase name="reminder is not due before lead time window opens" classname="com.karta.budget.SubscriptionReminderRuleTest" time="0.002"/>
-  <testcase name="reminder is due at exact lead time boundary and up to billing timestamp" classname="com.karta.budget.SubscriptionReminderRuleTest" time="0.0"/>
+  <testcase name="reminder is due at exact lead time boundary and up to billing timestamp" classname="com.karta.budget.SubscriptionReminderRuleTest" time="0.001"/>
   <testcase name="reminder is not due after billing timestamp has passed" classname="com.karta.budget.SubscriptionReminderRuleTest" time="0.0"/>
   <testcase name="computeNextBillingTimestamp advances accurately for every billing cycle" classname="com.karta.budget.SubscriptionReminderRuleTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>

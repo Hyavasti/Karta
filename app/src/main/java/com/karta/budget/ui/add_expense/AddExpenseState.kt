@@ -50,6 +50,7 @@ data class AddExpenseState(
     val splitFriendAmountInput: String = "",
     val splitInputError: String? = null,
     val splitShares: List<SplitShareDraft> = emptyList(),
+    val pendingWishlistItemId: String? = null,
     val insufficientFundsInfo: InsufficientFundsInfo? = null,
     val isSaving: Boolean = false,
     val saveError: String? = null
