@@ -8,9 +8,11 @@ import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
 import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
+import com.karta.budget.data.repository.SplitRepository
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.PaymentMethodType
+import java.util.UUID
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -25,7 +27,8 @@ class AddExpenseViewModel(
     private val expenseRepository: ExpenseRepository,
     private val cardRepository: CardRepository,
     private val cashRepository: CashRepository,
-    private val eWalletRepository: EWalletRepository
+    private val eWalletRepository: EWalletRepository,
+    private val splitRepository: SplitRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AddExpenseState())
@@ -142,15 +145,106 @@ class AddExpenseViewModel(
         _state.update { it.copy(insufficientFundsInfo = null) }
     }
 
+    fun onToggleSplit(enabled: Boolean) {
+        _state.update {
+            it.copy(
+                isSplitEnabled = enabled,
+                splitFriendNameInput = if (enabled) it.splitFriendNameInput else "",
+                splitFriendAmountInput = if (enabled) it.splitFriendAmountInput else "",
+                splitInputError = null,
+                splitShares = if (enabled) it.splitShares else emptyList(),
+                saveError = null
+            )
+        }
+    }
+
+    fun onSplitFriendNameChange(input: String) {
+        val sanitized = InputSanitizers.sanitizeDisplayName(input)
+        _state.update { it.copy(splitFriendNameInput = sanitized, splitInputError = null) }
+    }
+
+    fun onSplitFriendAmountChange(input: String) {
+        val sanitized = InputSanitizers.sanitizeDecimalAmount(input)
+        _state.update { it.copy(splitFriendAmountInput = sanitized, splitInputError = null) }
+    }
+
+    fun addSplitShare() {
+        val current = _state.value
+        val name = current.splitFriendNameInput.trim()
+        val amount = current.splitFriendAmountInput.toDoubleOrNull()
+        val total = current.amountInput.toDoubleOrNull() ?: 0.0
+        val existingSum = current.splitShares.sumOf { it.amount }
+
+        val error = when {
+            name.isBlank() -> "Friend name is required"
+            amount == null || amount < 1.0 -> "Enter a valid share (>= 1)"
+            existingSum + amount >= total -> "Friends' shares must leave at least 1 for you"
+            else -> null
+        }
+
+        if (error != null) {
+            _state.update { it.copy(splitInputError = error) }
+            return
+        }
+
+        _state.update {
+            it.copy(
+                splitShares = it.splitShares + SplitShareDraft(
+                    id = UUID.randomUUID().toString(),
+                    personName = name,
+                    amount = amount!!
+                ),
+                splitFriendNameInput = "",
+                splitFriendAmountInput = "",
+                splitInputError = null,
+                saveError = null
+            )
+        }
+    }
+
+    fun removeSplitShare(id: String) {
+        _state.update {
+            it.copy(
+                splitShares = it.splitShares.filterNot { share -> share.id == id },
+                saveError = null
+            )
+        }
+    }
+
+    fun prefillForWishlist(title: String, price: Double) {
+        val whole = price.toLong().coerceAtLeast(1L).toString()
+        _state.update {
+            it.copy(
+                step = AddExpenseStep.DETAILS,
+                titleInput = InputSanitizers.sanitizeExpenseTitle(title),
+                amountInput = whole,
+                amountError = null,
+                titleError = null
+            )
+        }
+    }
+
     fun saveExpense(onSaved: () -> Unit) {
         val current = _state.value
         if (current.isSaving) return
 
-        val amount = current.amountInput.toLongOrNull()?.toDouble()
-        if (amount == null || amount < 1.0 || current.titleInput.trim().isBlank()) {
+        val totalAmount = current.amountInput.toLongOrNull()?.toDouble()
+        if (totalAmount == null || totalAmount < 1.0 || current.titleInput.trim().isBlank()) {
             _state.update { it.copy(step = AddExpenseStep.DETAILS) }
             return
         }
+
+        val friendsTotal = if (current.isSplitEnabled) {
+            current.splitShares.sumOf { it.amount }
+        } else {
+            0.0
+        }
+        val yourShare = totalAmount - friendsTotal
+        if (yourShare < 1.0) {
+            _state.update { it.copy(saveError = "Friends' shares must be less than total price") }
+            return
+        }
+        val amount = yourShare
 
         if (current.selectedPaymentType == PaymentMethodType.CARD && current.selectedCardId == null) {
             _state.update { it.copy(paymentMethodError = "Select a card") }
@@ -209,7 +303,7 @@ class AddExpenseViewModel(
                     null
                 }
 
-                expenseRepository.saveExpense(
+                val savedExpenseId = expenseRepository.saveExpense(
                     ExpenseEntity(
                         title = current.titleInput.trim(),
                         amount = amount,
@@ -220,6 +314,13 @@ class AddExpenseViewModel(
                         customCategoryLabel = customLabel
                     )
                 )
+
+                if (current.isSplitEnabled && current.splitShares.isNotEmpty()) {
+                    splitRepository.createSplits(
+                        expenseId = savedExpenseId,
+                        shares = current.splitShares.map { it.personName to it.amount }
+                    )
+                }
 
                 _state.value = AddExpenseState(
                     availableCards = current.availableCards,
@@ -254,7 +355,8 @@ class AddExpenseViewModel(
             expenseRepository: ExpenseRepository,
             cardRepository: CardRepository,
             cashRepository: CashRepository,
-            eWalletRepository: EWalletRepository
+            eWalletRepository: EWalletRepository,
+            splitRepository: SplitRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -263,7 +365,8 @@ class AddExpenseViewModel(
                         expenseRepository = expenseRepository,
                         cardRepository = cardRepository,
                         cashRepository = cashRepository,
-                        eWalletRepository = eWalletRepository
+                        eWalletRepository = eWalletRepository,
+                        splitRepository = splitRepository
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

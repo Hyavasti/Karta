@@ -57,3 +57,42 @@ export interface SubscriptionPayload {
   updatedAt: number;
   isDeleted: boolean;
 }
+
+export interface TransferPayload {
+  id: string;
+  fromType: string;
+  fromId: string | null;
+  toType: string;
+  toId: string | null;
+  amount: number;
+  feeAmount: number;
+  note: string | null;
+  createdAt: number;
+  updatedAt: number;
+  isDeleted: boolean;
+}
+
+export interface WishlistPayload {
+  id: string;
+  itemName: string;
+  price: number;
+  category: string;
+  status: string;
+  unlockAt: number;
+  createdAt: number;
+  updatedAt: number;
+  isDeleted: boolean;
+}
+
+export interface SplitPayload {
+  id: string;
+  expenseId: number;
+  personName: string;
+  owedAmount: number;
+  isPaid: boolean;
+  paidToType: string | null;
+  paidToId: string | null;
+  createdAt: number;
+  updatedAt: number;
+  isDeleted: boolean;
+}

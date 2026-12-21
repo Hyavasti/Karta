@@ -8,15 +8,21 @@ import com.karta.budget.data.local.entity.CardEntity
 import com.karta.budget.data.local.entity.CashEntryEntity
 import com.karta.budget.data.local.entity.EWalletEntity
 import com.karta.budget.data.local.entity.ExpenseEntity
+import com.karta.budget.data.local.entity.SplitEntity
 import com.karta.budget.data.local.entity.SubscriptionEntity
+import com.karta.budget.data.local.entity.TransferEntity
+import com.karta.budget.data.local.entity.WishlistEntity
 import com.karta.budget.data.remote.KartaSyncApi
 import com.karta.budget.data.remote.dto.CardSyncDto
 import com.karta.budget.data.remote.dto.CashEntrySyncDto
 import com.karta.budget.data.remote.dto.EWalletSyncDto
 import com.karta.budget.data.remote.dto.ExpenseSyncDto
+import com.karta.budget.data.remote.dto.SplitSyncDto
 import com.karta.budget.data.remote.dto.SubscriptionSyncDto
 import com.karta.budget.data.remote.dto.SyncPullRequest
 import com.karta.budget.data.remote.dto.SyncPushRequest
+import com.karta.budget.data.remote.dto.TransferSyncDto
+import com.karta.budget.data.remote.dto.WishlistSyncDto
 import com.karta.budget.domain.model.BillingCycle
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.worker.CloudSyncWorker
@@ -104,6 +110,9 @@ class CloudSyncRepository(
         val expenses = database.expenseDao().getAllForSync()
         val cashEntries = database.cashDao().getAllForSync()
         val subscriptions = database.subscriptionDao().getAllForSync()
+        val transfers = database.transferDao().getAllForSync()
+        val wishlist = database.wishlistDao().getAllForSync()
+        val splits = database.splitDao().getAllForSync()
 
         val response = try {
             api.push(
@@ -112,7 +121,10 @@ class CloudSyncRepository(
                     eWallets = eWallets.map { it.toDto() },
                     expenses = expenses.map { it.toDto() },
                     cashEntries = cashEntries.map { it.toDto() },
-                    subscriptions = subscriptions.map { it.toDto() }
+                    subscriptions = subscriptions.map { it.toDto() },
+                    transfers = transfers.map { it.toDto() },
+                    wishlist = wishlist.map { it.toDto() },
+                    splits = splits.map { it.toDto() }
                 )
             )
         } catch (e: HttpException) {
@@ -129,7 +141,10 @@ class CloudSyncRepository(
             response.counts.eWallets +
             response.counts.expenses +
             response.counts.cashEntries +
-            response.counts.subscriptions
+            response.counts.subscriptions +
+            response.counts.transfers +
+            response.counts.wishlist +
+            response.counts.splits
 
         CloudSyncResult(
             syncedAt = response.syncedAt,
@@ -184,6 +199,24 @@ class CloudSyncRepository(
                     database.subscriptionDao().upsert(dto.toEntity())
                 }
             }
+            pulled.transfers.orEmpty().forEach { dto ->
+                val local = database.transferDao().getById(dto.id)
+                if (local == null || dto.updatedAt >= local.updatedAt) {
+                    database.transferDao().upsert(dto.toEntity())
+                }
+            }
+            pulled.wishlist.orEmpty().forEach { dto ->
+                val local = database.wishlistDao().getById(dto.id)
+                if (local == null || dto.updatedAt >= local.updatedAt) {
+                    database.wishlistDao().upsert(dto.toEntity())
+                }
+            }
+            pulled.splits.orEmpty().forEach { dto ->
+                val local = database.splitDao().getById(dto.id)
+                if (local == null || dto.updatedAt >= local.updatedAt) {
+                    database.splitDao().upsert(dto.toEntity())
+                }
+            }
         }
 
         preferencesRepository.markPullSucceeded(pulled.pulledAt)
@@ -192,7 +225,10 @@ class CloudSyncRepository(
             pulled.eWallets.orEmpty().size +
             pulled.expenses.size +
             pulled.cashEntries.size +
-            pulled.subscriptions.size
+            pulled.subscriptions.size +
+            pulled.transfers.orEmpty().size +
+            pulled.wishlist.orEmpty().size +
+            pulled.splits.orEmpty().size
 
         CloudSyncResult(
             syncedAt = pulled.pulledAt,
@@ -322,6 +358,84 @@ class CloudSyncRepository(
         cardId = cardId,
         eWalletId = eWalletId,
         customIntervalDays = customIntervalDays,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
+    )
+
+    private fun TransferEntity.toDto() = TransferSyncDto(
+        id = id,
+        fromType = fromType,
+        fromId = fromId,
+        toType = toType,
+        toId = toId,
+        amount = amount,
+        feeAmount = feeAmount,
+        note = note,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
+    )
+
+    private fun WishlistEntity.toDto() = WishlistSyncDto(
+        id = id,
+        itemName = itemName,
+        price = price,
+        category = category,
+        status = status,
+        unlockAt = unlockAt,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
+    )
+
+    private fun SplitEntity.toDto() = SplitSyncDto(
+        id = id,
+        expenseId = expenseId,
+        personName = personName,
+        owedAmount = owedAmount,
+        isPaid = isPaid,
+        paidToType = paidToType,
+        paidToId = paidToId,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
+    )
+
+    private fun TransferSyncDto.toEntity() = TransferEntity(
+        id = id,
+        fromType = fromType,
+        fromId = fromId,
+        toType = toType,
+        toId = toId,
+        amount = amount,
+        feeAmount = feeAmount,
+        note = note,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
+    )
+
+    private fun WishlistSyncDto.toEntity() = WishlistEntity(
+        id = id,
+        itemName = itemName,
+        price = price,
+        category = category,
+        status = status,
+        unlockAt = unlockAt,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        isDeleted = isDeleted
+    )
+
+    private fun SplitSyncDto.toEntity() = SplitEntity(
+        id = id,
+        expenseId = expenseId,
+        personName = personName,
+        owedAmount = owedAmount,
+        isPaid = isPaid,
+        paidToType = paidToType,
+        paidToId = paidToId,
+        createdAt = createdAt,
         updatedAt = updatedAt,
         isDeleted = isDeleted
     )

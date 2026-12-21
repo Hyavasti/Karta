@@ -15,18 +15,19 @@ class CashViewModel(
 ) : ViewModel() {
 
     val uiState: StateFlow<CashUiState> = combine(
+        cashRepository.observeAvailableCashBalance(),
         cashRepository.observeTotalCashAdded(),
         cashRepository.observeTotalCashSpent(),
         cashRepository.observeCashEntries(),
         cashRepository.observeCashExpenses()
-    ) { totalAdded, totalSpent, entries, expenses ->
+    ) { availableBalance, totalAdded, totalSpent, entries, expenses ->
         val timeline = buildList {
             entries.forEach { add(CashTimelineItem.CashIn(it)) }
             expenses.forEach { add(CashTimelineItem.CashExpense(it)) }
         }.sortedByDescending { it.timestamp }
 
         CashUiState(
-            availableBalance = totalAdded - totalSpent,
+            availableBalance = availableBalance,
             totalCashAdded = totalAdded,
             totalCashSpent = totalSpent,
             timelineItems = timeline,

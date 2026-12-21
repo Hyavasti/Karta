@@ -22,18 +22,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,7 +52,10 @@ import androidx.compose.ui.unit.dp
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.ui.components.PaymentMethodSelector
 import com.karta.budget.ui.components.PaymentMethodType
+import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
+import com.karta.budget.ui.theme.KartaNumericTextStyles
+import com.karta.budget.ui.theme.KartaSuccess
 import com.karta.budget.ui.theme.accentColor
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -63,6 +67,11 @@ fun AddExpenseStepTwo(
     onPaymentTypeSelected: (PaymentMethodType) -> Unit,
     onCardSelected: (Long?) -> Unit,
     onEWalletSelected: (String?) -> Unit,
+    onToggleSplit: (Boolean) -> Unit,
+    onSplitFriendNameChange: (String) -> Unit,
+    onSplitFriendAmountChange: (String) -> Unit,
+    onAddSplitShare: () -> Unit,
+    onRemoveSplitShare: (String) -> Unit,
     onBackClick: () -> Unit,
     onSaveClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -131,6 +140,123 @@ fun AddExpenseStepTwo(
             onCardSelected = { cardId -> onCardSelected(cardId) },
             onEWalletSelected = { eWalletId -> onEWalletSelected(eWalletId) }
         )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Split this bill?",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Switch(
+                    checked = state.isSplitEnabled,
+                    onCheckedChange = onToggleSplit,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+            }
+
+            AnimatedVisibility(visible = state.isSplitEnabled) {
+                val currency = LocalAppCurrency.current
+                val totalAmount = state.amountInput.toDoubleOrNull() ?: 0.0
+                val yourShare = (totalAmount - state.splitShares.sumOf { it.amount }).coerceAtLeast(0.0)
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Your share (logged in chart): ${currency.format(yourShare)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = KartaSuccess
+                        )
+
+                        state.splitShares.forEach { share ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${share.personName} · ${currency.format(share.amount)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { onRemoveSplitShare(share.id) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Remove ${share.personName}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = state.splitFriendNameInput,
+                                onValueChange = onSplitFriendNameChange,
+                                placeholder = { Text("Friend") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = state.splitFriendAmountInput,
+                                onValueChange = onSplitFriendAmountChange,
+                                placeholder = { Text("Share") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                                ),
+                                textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(0.85f)
+                            )
+                            Button(
+                                onClick = onAddSplitShare,
+                                shape = CircleShape,
+                                modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                            ) {
+                                Text("Add")
+                            }
+                        }
+
+                        state.splitInputError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         if (state.saveError != null) {
             Text(

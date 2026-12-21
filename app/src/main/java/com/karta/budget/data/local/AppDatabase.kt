@@ -13,15 +13,22 @@ import com.karta.budget.data.local.dao.CardDao
 import com.karta.budget.data.local.dao.CashDao
 import com.karta.budget.data.local.dao.EWalletDao
 import com.karta.budget.data.local.dao.ExpenseDao
+import com.karta.budget.data.local.dao.SplitDao
 import com.karta.budget.data.local.dao.SubscriptionDao
+import com.karta.budget.data.local.dao.TransferDao
+import com.karta.budget.data.local.dao.WishlistDao
 import com.karta.budget.data.local.entity.CardEntity
 import com.karta.budget.data.local.entity.CashEntryEntity
 import com.karta.budget.data.local.entity.EWalletEntity
 import com.karta.budget.data.local.entity.ExpenseEntity
+import com.karta.budget.data.local.entity.SplitEntity
 import com.karta.budget.data.local.entity.SubscriptionEntity
+import com.karta.budget.data.local.entity.TransferEntity
+import com.karta.budget.data.local.entity.WishlistEntity
 
 /**
- * Offline-first Room database for Karta, storing cards, e-wallets, expenses, and subscriptions.
+ * Offline-first Room database for Karta, storing cards, e-wallets, expenses, subscriptions,
+ * transfers, wishlist items, and split-bill records.
  */
 @Database(
     entities = [
@@ -29,9 +36,12 @@ import com.karta.budget.data.local.entity.SubscriptionEntity
         EWalletEntity::class,
         ExpenseEntity::class,
         SubscriptionEntity::class,
-        CashEntryEntity::class
+        CashEntryEntity::class,
+        TransferEntity::class,
+        WishlistEntity::class,
+        SplitEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(
@@ -45,6 +55,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
     abstract fun subscriptionDao(): SubscriptionDao
     abstract fun cashDao(): CashDao
+    abstract fun transferDao(): TransferDao
+    abstract fun wishlistDao(): WishlistDao
+    abstract fun splitDao(): SplitDao
 
     companion object {
         private const val DATABASE_NAME = "karta_budget.db"
@@ -97,6 +110,59 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS transfers (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        fromType TEXT NOT NULL,
+                        fromId TEXT,
+                        toType TEXT NOT NULL,
+                        toId TEXT,
+                        amount REAL NOT NULL,
+                        feeAmount REAL NOT NULL DEFAULT 0.0,
+                        note TEXT,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        isDeleted INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS wishlist (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        itemName TEXT NOT NULL,
+                        price REAL NOT NULL,
+                        category TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        unlockAt INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        isDeleted INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS splits (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        expenseId INTEGER NOT NULL,
+                        personName TEXT NOT NULL,
+                        owedAmount REAL NOT NULL,
+                        isPaid INTEGER NOT NULL DEFAULT 0,
+                        paidToType TEXT,
+                        paidToId TEXT,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        isDeleted INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -107,7 +173,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .build()
                     .also { db ->
                     instance = db

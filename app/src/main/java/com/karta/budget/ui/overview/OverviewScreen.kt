@@ -41,6 +41,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.karta.budget.data.local.entity.SplitEntity
+import com.karta.budget.data.local.entity.WishlistEntity
 import com.karta.budget.domain.model.CategoryTotal
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.model.TimeRangeFilter
@@ -60,11 +62,18 @@ fun OverviewScreen(
     onTimeRangeSelected: (TimeRangeFilter) -> Unit,
     onCategoryFilterSelected: (OverviewCategoryFilter) -> Unit,
     onClearCategoryFilter: () -> Unit,
+    onExecuteTransfer: (String, String?, String, String?, Double, Double, String?) -> Unit,
+    onAddCoolingItem: (String, Double, String) -> Unit,
+    onSkipWishlistItem: (WishlistEntity) -> Unit,
+    onBuyWishlistItem: (WishlistEntity) -> Unit,
+    onMarkSplitPaid: (SplitEntity, String, String?) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
     var showAffordabilitySheet by remember { mutableStateOf(false) }
+    var showTransferSheet by remember { mutableStateOf(false) }
+    var showWishlistSheet by remember { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTwoPane = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -97,6 +106,26 @@ fun OverviewScreen(
                             onCheckAffordabilityClick = { showAffordabilitySheet = true },
                             modifier = Modifier.padding(horizontal = 20.dp)
                         )
+                    }
+                    item(key = "streak_badge_land") {
+                        val coolingCount = uiState.wishlistItems.count { it.status == WishlistEntity.STATUS_COOLING }
+                        NoSpendStreakBadge(
+                            streakDays = uiState.noSpendStreakDays,
+                            coolingCount = coolingCount,
+                            onTransferClick = { showTransferSheet = true },
+                            onWishlistClick = { showWishlistSheet = true },
+                            modifier = Modifier.padding(horizontal = 20.dp)
+                        )
+                    }
+                    if (uiState.unpaidSplits.isNotEmpty()) {
+                        item(key = "owed_to_me_land") {
+                            OwedToMeCard(
+                                unpaidSplits = uiState.unpaidSplits,
+                                eWallets = uiState.eWalletsWithSpend,
+                                onMarkPaid = onMarkSplitPaid,
+                                modifier = Modifier.padding(horizontal = 20.dp)
+                            )
+                        }
                     }
                     when (val content = uiState.content) {
                         OverviewContentState.Loading -> item(key = "loading_chart_land") {
@@ -215,6 +244,28 @@ fun OverviewScreen(
                     )
                 }
 
+                item(key = "streak_badge") {
+                    val coolingCount = uiState.wishlistItems.count { it.status == WishlistEntity.STATUS_COOLING }
+                    NoSpendStreakBadge(
+                        streakDays = uiState.noSpendStreakDays,
+                        coolingCount = coolingCount,
+                        onTransferClick = { showTransferSheet = true },
+                        onWishlistClick = { showWishlistSheet = true },
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                }
+
+                if (uiState.unpaidSplits.isNotEmpty()) {
+                    item(key = "owed_to_me") {
+                        OwedToMeCard(
+                            unpaidSplits = uiState.unpaidSplits,
+                            eWallets = uiState.eWalletsWithSpend,
+                            onMarkPaid = onMarkSplitPaid,
+                            modifier = Modifier.padding(horizontal = 20.dp)
+                        )
+                    }
+                }
+
                 when (val content = uiState.content) {
                     OverviewContentState.Loading -> {
                         item(key = "loading_chart") {
@@ -309,6 +360,30 @@ fun OverviewScreen(
             cards = uiState.cardSummaries,
             upcomingSubscriptionsTotal = uiState.safeToSpend.upcomingSubscriptionsTotal,
             onDismiss = { showAffordabilitySheet = false }
+        )
+    }
+
+    if (showTransferSheet) {
+        TransferSheet(
+            availableCash = uiState.availableCashBalance,
+            eWallets = uiState.eWalletsWithSpend,
+            cards = uiState.cardSummaries,
+            onDismiss = { showTransferSheet = false },
+            onConfirmTransfer = onExecuteTransfer
+        )
+    }
+
+    if (showWishlistSheet) {
+        ImpulseWishlistSheet(
+            items = uiState.wishlistItems,
+            savedByWaitingTotal = uiState.savedByWaitingTotal,
+            onAddCoolingItem = onAddCoolingItem,
+            onBuyNow = { item ->
+                onBuyWishlistItem(item)
+                showWishlistSheet = false
+            },
+            onSkipIt = onSkipWishlistItem,
+            onDismiss = { showWishlistSheet = false }
         )
     }
 }

@@ -122,6 +122,11 @@ fun AddExpenseBottomSheet(
                                 onPaymentTypeSelected = viewModel::onPaymentTypeSelected,
                                 onCardSelected = viewModel::onCardSelected,
                                 onEWalletSelected = viewModel::onEWalletSelected,
+                                onToggleSplit = viewModel::onToggleSplit,
+                                onSplitFriendNameChange = viewModel::onSplitFriendNameChange,
+                                onSplitFriendAmountChange = viewModel::onSplitFriendAmountChange,
+                                onAddSplitShare = viewModel::addSplitShare,
+                                onRemoveSplitShare = viewModel::removeSplitShare,
                                 onBackClick = viewModel::backToStepOne,
                                 onSaveClick = {
                                     viewModel.saveExpense {

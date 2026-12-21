@@ -7,7 +7,10 @@ import type {
   CashEntryPayload,
   EWalletPayload,
   ExpensePayload,
-  SubscriptionPayload
+  SplitPayload,
+  SubscriptionPayload,
+  TransferPayload,
+  WishlistPayload
 } from '../../lib/types';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -30,11 +33,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const expenses: ExpensePayload[] = Array.isArray(req.body?.expenses) ? req.body.expenses : [];
     const cashEntries: CashEntryPayload[] = Array.isArray(req.body?.cashEntries) ? req.body.cashEntries : [];
     const subscriptions: SubscriptionPayload[] = Array.isArray(req.body?.subscriptions) ? req.body.subscriptions : [];
+    const transfers: TransferPayload[] = Array.isArray(req.body?.transfers) ? req.body.transfers : [];
+    const wishlist: WishlistPayload[] = Array.isArray(req.body?.wishlist) ? req.body.wishlist : [];
+    const splits: SplitPayload[] = Array.isArray(req.body?.splits) ? req.body.splits : [];
 
     const sql = getSql();
     const now = Date.now();
 
-    if (cards.length > 0 || eWallets.length > 0 || expenses.length > 0 || cashEntries.length > 0 || subscriptions.length > 0) {
+    if (
+      cards.length > 0 ||
+      eWallets.length > 0 ||
+      expenses.length > 0 ||
+      cashEntries.length > 0 ||
+      subscriptions.length > 0 ||
+      transfers.length > 0 ||
+      wishlist.length > 0 ||
+      splits.length > 0
+    ) {
       await sql.transaction((tx) => {
         const queries = [];
 
@@ -139,6 +154,69 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           );
         }
 
+        // 6. karta_transfers
+        for (const transfer of transfers) {
+          const createdAt = Number(transfer.createdAt) || now;
+          const updatedAt = Number(transfer.updatedAt) || now;
+          const isDeleted = Boolean(transfer.isDeleted);
+          queries.push(
+            tx`INSERT INTO karta_transfers (account_id, id, from_type, from_id, to_type, to_id, amount, fee_amount, note, created_at, updated_at, is_deleted)
+               VALUES (${accountId}, ${transfer.id}, ${transfer.fromType}, ${transfer.fromId ?? null}, ${transfer.toType}, ${transfer.toId ?? null}, ${transfer.amount}, ${Number(transfer.feeAmount) || 0}, ${transfer.note ?? null}, ${createdAt}, ${updatedAt}, ${isDeleted})
+               ON CONFLICT (account_id, id) DO UPDATE SET
+                 from_type = EXCLUDED.from_type,
+                 from_id = EXCLUDED.from_id,
+                 to_type = EXCLUDED.to_type,
+                 to_id = EXCLUDED.to_id,
+                 amount = EXCLUDED.amount,
+                 fee_amount = EXCLUDED.fee_amount,
+                 note = EXCLUDED.note,
+                 updated_at = EXCLUDED.updated_at,
+                 is_deleted = EXCLUDED.is_deleted
+               WHERE EXCLUDED.updated_at > karta_transfers.updated_at`
+          );
+        }
+
+        // 7. karta_wishlist
+        for (const item of wishlist) {
+          const createdAt = Number(item.createdAt) || now;
+          const updatedAt = Number(item.updatedAt) || now;
+          const isDeleted = Boolean(item.isDeleted);
+          queries.push(
+            tx`INSERT INTO karta_wishlist (account_id, id, item_name, price, category, status, unlock_at, created_at, updated_at, is_deleted)
+               VALUES (${accountId}, ${item.id}, ${item.itemName}, ${item.price}, ${item.category}, ${item.status}, ${Number(item.unlockAt) || now}, ${createdAt}, ${updatedAt}, ${isDeleted})
+               ON CONFLICT (account_id, id) DO UPDATE SET
+                 item_name = EXCLUDED.item_name,
+                 price = EXCLUDED.price,
+                 category = EXCLUDED.category,
+                 status = EXCLUDED.status,
+                 unlock_at = EXCLUDED.unlock_at,
+                 updated_at = EXCLUDED.updated_at,
+                 is_deleted = EXCLUDED.is_deleted
+               WHERE EXCLUDED.updated_at > karta_wishlist.updated_at`
+          );
+        }
+
+        // 8. karta_splits
+        for (const split of splits) {
+          const createdAt = Number(split.createdAt) || now;
+          const updatedAt = Number(split.updatedAt) || now;
+          const isDeleted = Boolean(split.isDeleted);
+          queries.push(
+            tx`INSERT INTO karta_splits (account_id, id, expense_id, person_name, owed_amount, is_paid, paid_to_type, paid_to_id, created_at, updated_at, is_deleted)
+               VALUES (${accountId}, ${split.id}, ${split.expenseId}, ${split.personName}, ${split.owedAmount}, ${Boolean(split.isPaid)}, ${split.paidToType ?? null}, ${split.paidToId ?? null}, ${createdAt}, ${updatedAt}, ${isDeleted})
+               ON CONFLICT (account_id, id) DO UPDATE SET
+                 expense_id = EXCLUDED.expense_id,
+                 person_name = EXCLUDED.person_name,
+                 owed_amount = EXCLUDED.owed_amount,
+                 is_paid = EXCLUDED.is_paid,
+                 paid_to_type = EXCLUDED.paid_to_type,
+                 paid_to_id = EXCLUDED.paid_to_id,
+                 updated_at = EXCLUDED.updated_at,
+                 is_deleted = EXCLUDED.is_deleted
+               WHERE EXCLUDED.updated_at > karta_splits.updated_at`
+          );
+        }
+
         return queries;
       });
     }
@@ -150,7 +228,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         eWallets: eWallets.length,
         expenses: expenses.length,
         cashEntries: cashEntries.length,
-        subscriptions: subscriptions.length
+        subscriptions: subscriptions.length,
+        transfers: transfers.length,
+        wishlist: wishlist.length,
+        splits: splits.length
       }
     });
   } catch (error) {

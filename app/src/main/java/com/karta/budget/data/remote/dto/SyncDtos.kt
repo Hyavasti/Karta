@@ -76,12 +76,54 @@ data class SubscriptionSyncDto(
     val isDeleted: Boolean
 )
 
+data class TransferSyncDto(
+    val id: String,
+    val fromType: String,
+    val fromId: String?,
+    val toType: String,
+    val toId: String?,
+    val amount: Double,
+    val feeAmount: Double,
+    val note: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val isDeleted: Boolean
+)
+
+data class WishlistSyncDto(
+    val id: String,
+    val itemName: String,
+    val price: Double,
+    val category: String,
+    val status: String,
+    val unlockAt: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val isDeleted: Boolean
+)
+
+data class SplitSyncDto(
+    val id: String,
+    val expenseId: Long,
+    val personName: String,
+    val owedAmount: Double,
+    val isPaid: Boolean,
+    val paidToType: String?,
+    val paidToId: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val isDeleted: Boolean
+)
+
 data class SyncPushRequest(
     val cards: List<CardSyncDto>,
     val eWallets: List<EWalletSyncDto> = emptyList(),
     val expenses: List<ExpenseSyncDto>,
     val cashEntries: List<CashEntrySyncDto>,
-    val subscriptions: List<SubscriptionSyncDto>
+    val subscriptions: List<SubscriptionSyncDto>,
+    val transfers: List<TransferSyncDto> = emptyList(),
+    val wishlist: List<WishlistSyncDto> = emptyList(),
+    val splits: List<SplitSyncDto> = emptyList()
 )
 
 data class SyncPushCountsDto(
@@ -89,7 +131,10 @@ data class SyncPushCountsDto(
     val eWallets: Int = 0,
     val expenses: Int,
     val cashEntries: Int,
-    val subscriptions: Int
+    val subscriptions: Int,
+    val transfers: Int = 0,
+    val wishlist: Int = 0,
+    val splits: Int = 0
 )
 
 data class SyncPushResponse(
@@ -108,5 +153,8 @@ data class SyncPullResponse(
     val eWallets: List<EWalletSyncDto> = emptyList(),
     val expenses: List<ExpenseSyncDto>,
     val cashEntries: List<CashEntrySyncDto>,
-    val subscriptions: List<SubscriptionSyncDto>
+    val subscriptions: List<SubscriptionSyncDto>,
+    val transfers: List<TransferSyncDto> = emptyList(),
+    val wishlist: List<WishlistSyncDto> = emptyList(),
+    val splits: List<SplitSyncDto> = emptyList()
 )

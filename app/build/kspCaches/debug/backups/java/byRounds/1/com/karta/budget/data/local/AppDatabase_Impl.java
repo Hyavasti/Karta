@@ -19,8 +19,14 @@ import com.karta.budget.data.local.dao.EWalletDao;
 import com.karta.budget.data.local.dao.EWalletDao_Impl;
 import com.karta.budget.data.local.dao.ExpenseDao;
 import com.karta.budget.data.local.dao.ExpenseDao_Impl;
+import com.karta.budget.data.local.dao.SplitDao;
+import com.karta.budget.data.local.dao.SplitDao_Impl;
 import com.karta.budget.data.local.dao.SubscriptionDao;
 import com.karta.budget.data.local.dao.SubscriptionDao_Impl;
+import com.karta.budget.data.local.dao.TransferDao;
+import com.karta.budget.data.local.dao.TransferDao_Impl;
+import com.karta.budget.data.local.dao.WishlistDao;
+import com.karta.budget.data.local.dao.WishlistDao_Impl;
 import java.lang.Class;
 import java.lang.Override;
 import java.lang.String;
@@ -47,10 +53,16 @@ public final class AppDatabase_Impl extends AppDatabase {
 
   private volatile CashDao _cashDao;
 
+  private volatile TransferDao _transferDao;
+
+  private volatile WishlistDao _wishlistDao;
+
+  private volatile SplitDao _splitDao;
+
   @Override
   @NonNull
   protected SupportSQLiteOpenHelper createOpenHelper(@NonNull final DatabaseConfiguration config) {
-    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(7) {
+    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(8) {
       @Override
       public void createAllTables(@NonNull final SupportSQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `cards` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cardName` TEXT NOT NULL, `lastFourDigits` TEXT NOT NULL, `spendingLimit` REAL NOT NULL, `accentHex` TEXT NOT NULL, `expirationDate` TEXT NOT NULL, `cardType` TEXT NOT NULL, `cutOffDay` INTEGER, `dueDay` INTEGER, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL)");
@@ -66,8 +78,11 @@ public final class AppDatabase_Impl extends AppDatabase {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_subscriptions_nextBillingTimestamp` ON `subscriptions` (`nextBillingTimestamp`)");
         db.execSQL("CREATE TABLE IF NOT EXISTS `cash_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `amount` REAL NOT NULL, `source` TEXT, `timestamp` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL)");
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_cash_entries_timestamp` ON `cash_entries` (`timestamp`)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `transfers` (`id` TEXT NOT NULL, `fromType` TEXT NOT NULL, `fromId` TEXT, `toType` TEXT NOT NULL, `toId` TEXT, `amount` REAL NOT NULL, `feeAmount` REAL NOT NULL, `note` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `wishlist` (`id` TEXT NOT NULL, `itemName` TEXT NOT NULL, `price` REAL NOT NULL, `category` TEXT NOT NULL, `status` TEXT NOT NULL, `unlockAt` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `splits` (`id` TEXT NOT NULL, `expenseId` INTEGER NOT NULL, `personName` TEXT NOT NULL, `owedAmount` REAL NOT NULL, `isPaid` INTEGER NOT NULL, `paidToType` TEXT, `paidToId` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)");
-        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c72a4ac4593b093d07697f6ba1511e47')");
+        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0ae828c6685bca0d3e59f67315039733')");
       }
 
       @Override
@@ -77,6 +92,9 @@ public final class AppDatabase_Impl extends AppDatabase {
         db.execSQL("DROP TABLE IF EXISTS `expenses`");
         db.execSQL("DROP TABLE IF EXISTS `subscriptions`");
         db.execSQL("DROP TABLE IF EXISTS `cash_entries`");
+        db.execSQL("DROP TABLE IF EXISTS `transfers`");
+        db.execSQL("DROP TABLE IF EXISTS `wishlist`");
+        db.execSQL("DROP TABLE IF EXISTS `splits`");
         final List<? extends RoomDatabase.Callback> _callbacks = mCallbacks;
         if (_callbacks != null) {
           for (RoomDatabase.Callback _callback : _callbacks) {
@@ -228,9 +246,69 @@ public final class AppDatabase_Impl extends AppDatabase {
                   + " Expected:\n" + _infoCashEntries + "\n"
                   + " Found:\n" + _existingCashEntries);
         }
+        final HashMap<String, TableInfo.Column> _columnsTransfers = new HashMap<String, TableInfo.Column>(11);
+        _columnsTransfers.put("id", new TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("fromType", new TableInfo.Column("fromType", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("fromId", new TableInfo.Column("fromId", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("toType", new TableInfo.Column("toType", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("toId", new TableInfo.Column("toId", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("amount", new TableInfo.Column("amount", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("feeAmount", new TableInfo.Column("feeAmount", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("note", new TableInfo.Column("note", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("createdAt", new TableInfo.Column("createdAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("updatedAt", new TableInfo.Column("updatedAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsTransfers.put("isDeleted", new TableInfo.Column("isDeleted", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        final HashSet<TableInfo.ForeignKey> _foreignKeysTransfers = new HashSet<TableInfo.ForeignKey>(0);
+        final HashSet<TableInfo.Index> _indicesTransfers = new HashSet<TableInfo.Index>(0);
+        final TableInfo _infoTransfers = new TableInfo("transfers", _columnsTransfers, _foreignKeysTransfers, _indicesTransfers);
+        final TableInfo _existingTransfers = TableInfo.read(db, "transfers");
+        if (!_infoTransfers.equals(_existingTransfers)) {
+          return new RoomOpenHelper.ValidationResult(false, "transfers(com.karta.budget.data.local.entity.TransferEntity).\n"
+                  + " Expected:\n" + _infoTransfers + "\n"
+                  + " Found:\n" + _existingTransfers);
+        }
+        final HashMap<String, TableInfo.Column> _columnsWishlist = new HashMap<String, TableInfo.Column>(9);
+        _columnsWishlist.put("id", new TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWishlist.put("itemName", new TableInfo.Column("itemName", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWishlist.put("price", new TableInfo.Column("price", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWishlist.put("category", new TableInfo.Column("category", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWishlist.put("status", new TableInfo.Column("status", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWishlist.put("unlockAt", new TableInfo.Column("unlockAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWishlist.put("createdAt", new TableInfo.Column("createdAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWishlist.put("updatedAt", new TableInfo.Column("updatedAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWishlist.put("isDeleted", new TableInfo.Column("isDeleted", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        final HashSet<TableInfo.ForeignKey> _foreignKeysWishlist = new HashSet<TableInfo.ForeignKey>(0);
+        final HashSet<TableInfo.Index> _indicesWishlist = new HashSet<TableInfo.Index>(0);
+        final TableInfo _infoWishlist = new TableInfo("wishlist", _columnsWishlist, _foreignKeysWishlist, _indicesWishlist);
+        final TableInfo _existingWishlist = TableInfo.read(db, "wishlist");
+        if (!_infoWishlist.equals(_existingWishlist)) {
+          return new RoomOpenHelper.ValidationResult(false, "wishlist(com.karta.budget.data.local.entity.WishlistEntity).\n"
+                  + " Expected:\n" + _infoWishlist + "\n"
+                  + " Found:\n" + _existingWishlist);
+        }
+        final HashMap<String, TableInfo.Column> _columnsSplits = new HashMap<String, TableInfo.Column>(10);
+        _columnsSplits.put("id", new TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSplits.put("expenseId", new TableInfo.Column("expenseId", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSplits.put("personName", new TableInfo.Column("personName", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSplits.put("owedAmount", new TableInfo.Column("owedAmount", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSplits.put("isPaid", new TableInfo.Column("isPaid", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSplits.put("paidToType", new TableInfo.Column("paidToType", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSplits.put("paidToId", new TableInfo.Column("paidToId", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSplits.put("createdAt", new TableInfo.Column("createdAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSplits.put("updatedAt", new TableInfo.Column("updatedAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsSplits.put("isDeleted", new TableInfo.Column("isDeleted", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        final HashSet<TableInfo.ForeignKey> _foreignKeysSplits = new HashSet<TableInfo.ForeignKey>(0);
+        final HashSet<TableInfo.Index> _indicesSplits = new HashSet<TableInfo.Index>(0);
+        final TableInfo _infoSplits = new TableInfo("splits", _columnsSplits, _foreignKeysSplits, _indicesSplits);
+        final TableInfo _existingSplits = TableInfo.read(db, "splits");
+        if (!_infoSplits.equals(_existingSplits)) {
+          return new RoomOpenHelper.ValidationResult(false, "splits(com.karta.budget.data.local.entity.SplitEntity).\n"
+                  + " Expected:\n" + _infoSplits + "\n"
+                  + " Found:\n" + _existingSplits);
+        }
         return new RoomOpenHelper.ValidationResult(true, null);
       }
-    }, "c72a4ac4593b093d07697f6ba1511e47", "94b2b2af90e6f5d544d94aae547b22b7");
+    }, "0ae828c6685bca0d3e59f67315039733", "e2ca31145820cd1332acc300f497203b");
     final SupportSQLiteOpenHelper.Configuration _sqliteConfig = SupportSQLiteOpenHelper.Configuration.builder(config.context).name(config.name).callback(_openCallback).build();
     final SupportSQLiteOpenHelper _helper = config.sqliteOpenHelperFactory.create(_sqliteConfig);
     return _helper;
@@ -241,7 +319,7 @@ public final class AppDatabase_Impl extends AppDatabase {
   protected InvalidationTracker createInvalidationTracker() {
     final HashMap<String, String> _shadowTablesMap = new HashMap<String, String>(0);
     final HashMap<String, Set<String>> _viewTables = new HashMap<String, Set<String>>(0);
-    return new InvalidationTracker(this, _shadowTablesMap, _viewTables, "cards","ewallets","expenses","subscriptions","cash_entries");
+    return new InvalidationTracker(this, _shadowTablesMap, _viewTables, "cards","ewallets","expenses","subscriptions","cash_entries","transfers","wishlist","splits");
   }
 
   @Override
@@ -262,6 +340,9 @@ public final class AppDatabase_Impl extends AppDatabase {
       _db.execSQL("DELETE FROM `expenses`");
       _db.execSQL("DELETE FROM `subscriptions`");
       _db.execSQL("DELETE FROM `cash_entries`");
+      _db.execSQL("DELETE FROM `transfers`");
+      _db.execSQL("DELETE FROM `wishlist`");
+      _db.execSQL("DELETE FROM `splits`");
       super.setTransactionSuccessful();
     } finally {
       super.endTransaction();
@@ -284,6 +365,9 @@ public final class AppDatabase_Impl extends AppDatabase {
     _typeConvertersMap.put(ExpenseDao.class, ExpenseDao_Impl.getRequiredConverters());
     _typeConvertersMap.put(SubscriptionDao.class, SubscriptionDao_Impl.getRequiredConverters());
     _typeConvertersMap.put(CashDao.class, CashDao_Impl.getRequiredConverters());
+    _typeConvertersMap.put(TransferDao.class, TransferDao_Impl.getRequiredConverters());
+    _typeConvertersMap.put(WishlistDao.class, WishlistDao_Impl.getRequiredConverters());
+    _typeConvertersMap.put(SplitDao.class, SplitDao_Impl.getRequiredConverters());
     return _typeConvertersMap;
   }
 
@@ -368,6 +452,48 @@ public final class AppDatabase_Impl extends AppDatabase {
           _cashDao = new CashDao_Impl(this);
         }
         return _cashDao;
+      }
+    }
+  }
+
+  @Override
+  public TransferDao transferDao() {
+    if (_transferDao != null) {
+      return _transferDao;
+    } else {
+      synchronized(this) {
+        if(_transferDao == null) {
+          _transferDao = new TransferDao_Impl(this);
+        }
+        return _transferDao;
+      }
+    }
+  }
+
+  @Override
+  public WishlistDao wishlistDao() {
+    if (_wishlistDao != null) {
+      return _wishlistDao;
+    } else {
+      synchronized(this) {
+        if(_wishlistDao == null) {
+          _wishlistDao = new WishlistDao_Impl(this);
+        }
+        return _wishlistDao;
+      }
+    }
+  }
+
+  @Override
+  public SplitDao splitDao() {
+    if (_splitDao != null) {
+      return _splitDao;
+    } else {
+      synchronized(this) {
+        if(_splitDao == null) {
+          _splitDao = new SplitDao_Impl(this);
+        }
+        return _splitDao;
       }
     }
   }

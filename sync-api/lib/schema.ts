@@ -141,6 +141,57 @@ async function initSchema(): Promise<void> {
     ADD COLUMN IF NOT EXISTS due_day INTEGER NULL
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS karta_transfers (
+      account_id TEXT NOT NULL REFERENCES karta_users(account_id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      from_type TEXT NOT NULL,
+      from_id TEXT NULL,
+      to_type TEXT NOT NULL,
+      to_id TEXT NULL,
+      amount DOUBLE PRECISION NOT NULL,
+      fee_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+      note TEXT NULL,
+      created_at BIGINT NOT NULL DEFAULT 0,
+      updated_at BIGINT NOT NULL DEFAULT 0,
+      is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+      PRIMARY KEY (account_id, id)
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS karta_wishlist (
+      account_id TEXT NOT NULL REFERENCES karta_users(account_id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      item_name TEXT NOT NULL,
+      price DOUBLE PRECISION NOT NULL,
+      category TEXT NOT NULL,
+      status TEXT NOT NULL,
+      unlock_at BIGINT NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL DEFAULT 0,
+      updated_at BIGINT NOT NULL DEFAULT 0,
+      is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+      PRIMARY KEY (account_id, id)
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS karta_splits (
+      account_id TEXT NOT NULL REFERENCES karta_users(account_id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      expense_id BIGINT NOT NULL,
+      person_name TEXT NOT NULL,
+      owed_amount DOUBLE PRECISION NOT NULL,
+      is_paid BOOLEAN NOT NULL DEFAULT FALSE,
+      paid_to_type TEXT NULL,
+      paid_to_id TEXT NULL,
+      created_at BIGINT NOT NULL DEFAULT 0,
+      updated_at BIGINT NOT NULL DEFAULT 0,
+      is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+      PRIMARY KEY (account_id, id)
+    )
+  `;
+
   // Upgrade existing tables created with TIMESTAMPTZ updated_at or missing is_deleted
   const updatedAtCols = await sql`
     SELECT table_name, data_type

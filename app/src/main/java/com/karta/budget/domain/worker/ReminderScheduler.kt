@@ -6,7 +6,9 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.karta.budget.data.worker.CardDueReminderWorker
+import com.karta.budget.data.worker.ImpulseReminderWorker
 import java.util.concurrent.TimeUnit
 
 /**
@@ -48,6 +50,31 @@ object ReminderScheduler {
         val request = OneTimeWorkRequestBuilder<SubscriptionReminderWorker>().build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             IMMEDIATE_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+    }
+
+    fun scheduleImpulseReminder(
+        context: Context,
+        itemId: String,
+        itemName: String,
+        price: Double,
+        delayMillis: Long
+    ) {
+        val request = OneTimeWorkRequestBuilder<ImpulseReminderWorker>()
+            .setInitialDelay(delayMillis.coerceAtLeast(1_000L), TimeUnit.MILLISECONDS)
+            .setInputData(
+                workDataOf(
+                    ImpulseReminderWorker.KEY_ITEM_ID to itemId,
+                    ImpulseReminderWorker.KEY_ITEM_NAME to itemName,
+                    ImpulseReminderWorker.KEY_PRICE to price
+                )
+            )
+            .build()
+
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            "karta_impulse_$itemId",
             ExistingWorkPolicy.REPLACE,
             request
         )

@@ -43,7 +43,10 @@ import com.karta.budget.data.repository.CashRepository
 import com.karta.budget.data.repository.CloudSyncRepository
 import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
+import com.karta.budget.data.repository.SplitRepository
 import com.karta.budget.data.repository.SubscriptionRepository
+import com.karta.budget.data.repository.TransferRepository
+import com.karta.budget.data.repository.WishlistRepository
 import com.karta.budget.domain.worker.CloudSyncWorker
 import com.karta.budget.domain.worker.ReminderScheduler
 import com.karta.budget.ui.auth.AuthScreen
@@ -78,6 +81,7 @@ class MainActivity : FragmentActivity() {
         val cashRepository = CashRepository(
             cashDao = database.cashDao(),
             expenseDao = database.expenseDao(),
+            transferDao = database.transferDao(),
             onLocalMutation = cloudSyncRepository::triggerAutoPush
         )
         val eWalletRepository = EWalletRepository(
@@ -86,6 +90,19 @@ class MainActivity : FragmentActivity() {
         )
         val subscriptionRepository = SubscriptionRepository(
             subscriptionDao = database.subscriptionDao(),
+            onLocalMutation = cloudSyncRepository::triggerAutoPush
+        )
+        val transferRepository = TransferRepository(
+            database = database,
+            onLocalMutation = cloudSyncRepository::triggerAutoPush
+        )
+        val wishlistRepository = WishlistRepository(
+            context = applicationContext,
+            wishlistDao = database.wishlistDao(),
+            onLocalMutation = cloudSyncRepository::triggerAutoPush
+        )
+        val splitRepository = SplitRepository(
+            database = database,
             onLocalMutation = cloudSyncRepository::triggerAutoPush
         )
 
@@ -210,6 +227,9 @@ class MainActivity : FragmentActivity() {
                             eWalletRepository = eWalletRepository,
                             cardRepository = cardRepository,
                             subscriptionRepository = subscriptionRepository,
+                            transferRepository = transferRepository,
+                            wishlistRepository = wishlistRepository,
+                            splitRepository = splitRepository,
                             preferencesRepository = preferencesRepository,
                             cloudSyncRepository = cloudSyncRepository,
                             authRepository = authRepository,

@@ -19,6 +19,12 @@ data class InsufficientFundsInfo(
     val availableBalance: Double
 )
 
+data class SplitShareDraft(
+    val id: String,
+    val personName: String,
+    val amount: Double
+)
+
 data class AddExpenseState(
     val step: AddExpenseStep = AddExpenseStep.DETAILS,
     val amountInput: String = "",
@@ -39,6 +45,11 @@ data class AddExpenseState(
     val cardSummaries: List<CardSummary> = emptyList(),
     val availableEWallets: List<EWalletWithSpend> = emptyList(),
     val availableCashBalance: Double = 0.0,
+    val isSplitEnabled: Boolean = false,
+    val splitFriendNameInput: String = "",
+    val splitFriendAmountInput: String = "",
+    val splitInputError: String? = null,
+    val splitShares: List<SplitShareDraft> = emptyList(),
     val insufficientFundsInfo: InsufficientFundsInfo? = null,
     val isSaving: Boolean = false,
     val saveError: String? = null

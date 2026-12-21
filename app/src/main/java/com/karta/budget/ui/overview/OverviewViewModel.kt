@@ -5,18 +5,27 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.ExpenseEntity
+import com.karta.budget.data.local.entity.SplitEntity
 import com.karta.budget.data.local.entity.SubscriptionEntity
+import com.karta.budget.data.local.entity.WishlistEntity
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
 import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
+import com.karta.budget.data.repository.SplitRepository
 import com.karta.budget.data.repository.SubscriptionRepository
+import com.karta.budget.data.repository.TransferRepository
+import com.karta.budget.data.repository.WishlistRepository
 import com.karta.budget.domain.model.CardSummary
 import com.karta.budget.domain.model.CategoryTotal
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.model.TimeRangeFilter
 import com.karta.budget.ui.settings.UserPreferences
 import com.karta.budget.ui.settings.UserPreferencesRepository
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +43,9 @@ class OverviewViewModel(
     private val eWalletRepository: EWalletRepository,
     private val cashRepository: CashRepository,
     private val subscriptionRepository: SubscriptionRepository,
+    private val transferRepository: TransferRepository,
+    private val wishlistRepository: WishlistRepository,
+    private val splitRepository: SplitRepository,
     private val preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
@@ -47,6 +59,41 @@ class OverviewViewModel(
         val cards: List<CardSummary>,
         val safeToSpend: SafeToSpendSummary
     )
+
+    private data class SmartToolsSnapshot(
+        val noSpendStreakDays: Int = 0,
+        val wishlistItems: List<WishlistEntity> = emptyList(),
+        val savedByWaitingTotal: Double = 0.0,
+        val unpaidSplits: List<SplitEntity> = emptyList()
+    )
+
+    private val smartToolsSnapshotFlow = combine(
+        expenseRepository.observeFilteredExpenses(TimeRangeFilter.LAST_30_DAYS),
+        wishlistRepository.observeAllItems(),
+        wishlistRepository.observeSavedByWaitingTotal(),
+        splitRepository.observeUnpaidSplits()
+    ) { recentExpenses, wishlistItems, savedByWaiting, unpaidSplits ->
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val nonEssentialDates = recentExpenses
+            .filter { it.category != ExpenseCategory.UTILITIES && it.title != "Transfer Fee" }
+            .map { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }
+            .toSet()
+
+        var streak = 0
+        var cursor = today
+        while (streak < 30 && cursor !in nonEssentialDates) {
+            streak++
+            cursor = cursor.minusDays(1)
+        }
+
+        SmartToolsSnapshot(
+            noSpendStreakDays = streak,
+            wishlistItems = wishlistItems,
+            savedByWaitingTotal = savedByWaiting,
+            unpaidSplits = unpaidSplits
+        )
+    }
 
     private val budgetSnapshotFlow = combine(
         cashRepository.observeAvailableCashBalance(),
@@ -87,8 +134,20 @@ class OverviewViewModel(
                 expenseRepository.observeCategoryBreakdown(range),
                 expenseRepository.observeFilteredExpenses(range, categoryParam, customLabelParam),
                 expenseRepository.observeCustomOtherLabels(),
-                budgetSnapshotFlow
-            ) { totalAmount, breakdown, expenses, customLabels, snapshot ->
+                budgetSnapshotFlow,
+                smartToolsSnapshotFlow
+            ) { values ->
+                @Suppress("UNCHECKED_CAST")
+                val totalAmount = values[0] as Double
+                @Suppress("UNCHECKED_CAST")
+                val breakdown = values[1] as List<CategoryTotal>
+                @Suppress("UNCHECKED_CAST")
+                val expenses = values[2] as List<ExpenseEntity>
+                @Suppress("UNCHECKED_CAST")
+                val customLabels = values[3] as List<String>
+                val snapshot = values[4] as BudgetSnapshot
+                val smartTools = values[5] as SmartToolsSnapshot
+
                 val cardTags = snapshot.cards.associate { summary ->
                     summary.card.id to "${summary.card.cardName} • ${summary.card.lastFourDigits}"
                 }
@@ -125,6 +184,10 @@ class OverviewViewModel(
                     availableCashBalance = snapshot.availableCash,
                     eWalletsWithSpend = snapshot.eWallets,
                     cardSummaries = snapshot.cards,
+                    noSpendStreakDays = smartTools.noSpendStreakDays,
+                    wishlistItems = smartTools.wishlistItems,
+                    savedByWaitingTotal = smartTools.savedByWaitingTotal,
+                    unpaidSplits = smartTools.unpaidSplits,
                     content = content
                 )
             }.catch {
@@ -160,6 +223,52 @@ class OverviewViewModel(
         retryTrigger.value += 1
     }
 
+    fun executeTransfer(
+        fromType: String,
+        fromId: String?,
+        toType: String,
+        toId: String?,
+        amount: Double,
+        feeAmount: Double,
+        note: String?
+    ) {
+        viewModelScope.launch {
+            transferRepository.executeTransfer(
+                fromType = fromType,
+                fromId = fromId,
+                toType = toType,
+                toId = toId,
+                amount = amount,
+                feeAmount = feeAmount,
+                note = note
+            )
+        }
+    }
+
+    fun addCoolingItem(itemName: String, price: Double, category: String) {
+        viewModelScope.launch {
+            wishlistRepository.addCoolingItem(itemName, price, category)
+        }
+    }
+
+    fun skipWishlistItem(item: WishlistEntity) {
+        viewModelScope.launch {
+            wishlistRepository.markSkipped(item)
+        }
+    }
+
+    fun buyWishlistItem(item: WishlistEntity) {
+        viewModelScope.launch {
+            wishlistRepository.markBought(item)
+        }
+    }
+
+    fun markSplitPaid(split: SplitEntity, paidToType: String, paidToId: String?) {
+        viewModelScope.launch {
+            splitRepository.markSplitPaid(split, paidToType, paidToId)
+        }
+    }
+
     companion object {
         fun provideFactory(
             expenseRepository: ExpenseRepository,
@@ -167,6 +276,9 @@ class OverviewViewModel(
             eWalletRepository: EWalletRepository,
             cashRepository: CashRepository,
             subscriptionRepository: SubscriptionRepository,
+            transferRepository: TransferRepository,
+            wishlistRepository: WishlistRepository,
+            splitRepository: SplitRepository,
             preferencesRepository: UserPreferencesRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -178,6 +290,9 @@ class OverviewViewModel(
                         eWalletRepository = eWalletRepository,
                         cashRepository = cashRepository,
                         subscriptionRepository = subscriptionRepository,
+                        transferRepository = transferRepository,
+                        wishlistRepository = wishlistRepository,
+                        splitRepository = splitRepository,
                         preferencesRepository = preferencesRepository
                     ) as T
                 }

@@ -26,7 +26,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const sql = getSql();
     const pulledAt = Date.now();
 
-    const [cards, eWallets, expenses, cashEntries, subscriptions] = await Promise.all([
+    const [cards, eWallets, expenses, cashEntries, subscriptions, transfers, wishlist, splits] = await Promise.all([
       sql`
         SELECT local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, card_type, cut_off_day, due_day, updated_at, is_deleted
         FROM karta_cards
@@ -61,6 +61,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         WHERE account_id = ${accountId}
           AND updated_at > ${lastPulledAt}
         ORDER BY next_billing_timestamp ASC
+      `,
+      sql`
+        SELECT id, from_type, from_id, to_type, to_id, amount, fee_amount, note, created_at, updated_at, is_deleted
+        FROM karta_transfers
+        WHERE account_id = ${accountId}
+          AND updated_at > ${lastPulledAt}
+        ORDER BY created_at DESC
+      `,
+      sql`
+        SELECT id, item_name, price, category, status, unlock_at, created_at, updated_at, is_deleted
+        FROM karta_wishlist
+        WHERE account_id = ${accountId}
+          AND updated_at > ${lastPulledAt}
+        ORDER BY created_at DESC
+      `,
+      sql`
+        SELECT id, expense_id, person_name, owed_amount, is_paid, paid_to_type, paid_to_id, created_at, updated_at, is_deleted
+        FROM karta_splits
+        WHERE account_id = ${accountId}
+          AND updated_at > ${lastPulledAt}
+        ORDER BY created_at DESC
       `
     ]);
 
@@ -119,6 +140,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         cardId: row.card_id === null ? null : Number(row.card_id),
         eWalletId: (row.ewallet_id as string | null) ?? null,
         customIntervalDays: row.custom_interval_days === null ? null : Number(row.custom_interval_days),
+        updatedAt: Number(row.updated_at),
+        isDeleted: Boolean(row.is_deleted)
+      })),
+      transfers: transfers.map((row) => ({
+        id: row.id as string,
+        fromType: row.from_type as string,
+        fromId: (row.from_id as string | null) ?? null,
+        toType: row.to_type as string,
+        toId: (row.to_id as string | null) ?? null,
+        amount: Number(row.amount),
+        feeAmount: Number(row.fee_amount ?? 0),
+        note: (row.note as string | null) ?? null,
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+        isDeleted: Boolean(row.is_deleted)
+      })),
+      wishlist: wishlist.map((row) => ({
+        id: row.id as string,
+        itemName: row.item_name as string,
+        price: Number(row.price),
+        category: row.category as string,
+        status: row.status as string,
+        unlockAt: Number(row.unlock_at),
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+        isDeleted: Boolean(row.is_deleted)
+      })),
+      splits: splits.map((row) => ({
+        id: row.id as string,
+        expenseId: Number(row.expense_id),
+        personName: row.person_name as string,
+        owedAmount: Number(row.owed_amount),
+        isPaid: Boolean(row.is_paid),
+        paidToType: (row.paid_to_type as string | null) ?? null,
+        paidToId: (row.paid_to_id as string | null) ?? null,
+        createdAt: Number(row.created_at),
         updatedAt: Number(row.updated_at),
         isDeleted: Boolean(row.is_deleted)
       }))

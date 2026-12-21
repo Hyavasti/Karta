@@ -2,6 +2,8 @@ package com.karta.budget.ui.overview
 
 import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.ExpenseEntity
+import com.karta.budget.data.local.entity.SplitEntity
+import com.karta.budget.data.local.entity.WishlistEntity
 import com.karta.budget.domain.model.CardSummary
 import com.karta.budget.domain.model.CategoryTotal
 import com.karta.budget.domain.model.ExpenseCategory
@@ -31,6 +33,10 @@ data class OverviewUiState(
     val availableCashBalance: Double = 0.0,
     val eWalletsWithSpend: List<EWalletWithSpend> = emptyList(),
     val cardSummaries: List<CardSummary> = emptyList(),
+    val noSpendStreakDays: Int = 0,
+    val wishlistItems: List<WishlistEntity> = emptyList(),
+    val savedByWaitingTotal: Double = 0.0,
+    val unpaidSplits: List<SplitEntity> = emptyList(),
     val content: OverviewContentState = OverviewContentState.Loading
 ) {
     val selectedCategory: ExpenseCategory?

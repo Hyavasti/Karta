@@ -61,7 +61,10 @@ import com.karta.budget.data.repository.CashRepository
 import com.karta.budget.data.repository.CloudSyncRepository
 import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
+import com.karta.budget.data.repository.SplitRepository
 import com.karta.budget.data.repository.SubscriptionRepository
+import com.karta.budget.data.repository.TransferRepository
+import com.karta.budget.data.repository.WishlistRepository
 import com.karta.budget.ui.add_expense.AddExpenseBottomSheet
 import com.karta.budget.ui.add_expense.AddExpenseViewModel
 import com.karta.budget.ui.cards.CardDetailScreen
@@ -108,6 +111,9 @@ fun KartaNavHost(
     eWalletRepository: EWalletRepository,
     cardRepository: CardRepository,
     subscriptionRepository: SubscriptionRepository,
+    transferRepository: TransferRepository,
+    wishlistRepository: WishlistRepository,
+    splitRepository: SplitRepository,
     preferencesRepository: UserPreferencesRepository,
     cloudSyncRepository: CloudSyncRepository,
     authRepository: AuthRepository,
@@ -313,10 +319,23 @@ fun KartaNavHost(
                                 eWalletRepository = eWalletRepository,
                                 cashRepository = cashRepository,
                                 subscriptionRepository = subscriptionRepository,
+                                transferRepository = transferRepository,
+                                wishlistRepository = wishlistRepository,
+                                splitRepository = splitRepository,
                                 preferencesRepository = preferencesRepository
                             )
                         )
                         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+                        val addExpenseViewModelForWishlist: AddExpenseViewModel = viewModel(
+                            factory = AddExpenseViewModel.provideFactory(
+                                expenseRepository = expenseRepository,
+                                cardRepository = cardRepository,
+                                cashRepository = cashRepository,
+                                eWalletRepository = eWalletRepository,
+                                splitRepository = splitRepository
+                            )
+                        )
 
                         OverviewScreen(
                             uiState = uiState,
@@ -324,6 +343,15 @@ fun KartaNavHost(
                             onTimeRangeSelected = viewModel::selectTimeRange,
                             onCategoryFilterSelected = viewModel::selectCategoryFilter,
                             onClearCategoryFilter = viewModel::clearCategoryFilter,
+                            onExecuteTransfer = viewModel::executeTransfer,
+                            onAddCoolingItem = viewModel::addCoolingItem,
+                            onSkipWishlistItem = viewModel::skipWishlistItem,
+                            onBuyWishlistItem = { item ->
+                                viewModel.buyWishlistItem(item)
+                                addExpenseViewModelForWishlist.prefillForWishlist(item.itemName, item.price)
+                                showAddExpenseSheet = true
+                            },
+                            onMarkSplitPaid = viewModel::markSplitPaid,
                             onRetry = viewModel::retry
                         )
                     }
@@ -453,7 +481,8 @@ fun KartaNavHost(
                 expenseRepository = expenseRepository,
                 cardRepository = cardRepository,
                 cashRepository = cashRepository,
-                eWalletRepository = eWalletRepository
+                eWalletRepository = eWalletRepository,
+                splitRepository = splitRepository
             )
         )
         AddExpenseBottomSheet(
