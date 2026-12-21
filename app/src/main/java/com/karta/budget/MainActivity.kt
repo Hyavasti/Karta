@@ -40,6 +40,7 @@ import com.karta.budget.data.auth.BiometricAuthHelper
 import com.karta.budget.data.local.AppDatabase
 import com.karta.budget.data.notification.PendingNotificationDraft
 import com.karta.budget.data.notification.TransactionNotificationListener
+import com.karta.budget.data.worker.ImpulseHoldReminderWorker
 import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
@@ -61,10 +62,14 @@ import com.karta.budget.ui.theme.KartaTheme
 
 class MainActivity : FragmentActivity() {
     private val pendingNotificationDraftState = mutableStateOf<PendingNotificationDraft?>(null)
+    private val openImpulseHoldSignalState = mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingNotificationDraftState.value = extractNotificationDraft(intent)
+        if (consumeOpenImpulseHoldExtra(intent)) {
+            openImpulseHoldSignalState.value += 1
+        }
 
         ReminderScheduler.ensureDailyReminderSchedule(applicationContext)
         CloudSyncWorker.ensurePeriodicSyncSchedule(applicationContext)
@@ -241,7 +246,9 @@ class MainActivity : FragmentActivity() {
                             authRepository = authRepository,
                             username = prefs.effectiveDisplayName,
                             pendingNotificationDraft = pendingNotificationDraftState.value,
-                            onConsumeNotificationDraft = { pendingNotificationDraftState.value = null }
+                            onConsumeNotificationDraft = { pendingNotificationDraftState.value = null },
+                            openImpulseHoldSignal = openImpulseHoldSignalState.value,
+                            onConsumeImpulseHoldSignal = { openImpulseHoldSignalState.value = 0 }
                         )
                     }
                 }
@@ -255,6 +262,18 @@ class MainActivity : FragmentActivity() {
         extractNotificationDraft(intent)?.let { draft ->
             pendingNotificationDraftState.value = draft
         }
+        if (consumeOpenImpulseHoldExtra(intent)) {
+            openImpulseHoldSignalState.value += 1
+        }
+    }
+
+    private fun consumeOpenImpulseHoldExtra(intent: Intent?): Boolean {
+        if (intent == null) return false
+        val shouldOpen = intent.getBooleanExtra(ImpulseHoldReminderWorker.EXTRA_OPEN_IMPULSE_HOLD, false)
+        if (shouldOpen) {
+            intent.removeExtra(ImpulseHoldReminderWorker.EXTRA_OPEN_IMPULSE_HOLD)
+        }
+        return shouldOpen
     }
 
     private fun extractNotificationDraft(intent: Intent?): PendingNotificationDraft? {

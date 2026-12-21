@@ -45,6 +45,10 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name="com.karta.budget.data.notification.ImpulseNotificationReceiver"
+            android:exported="false" />
+
         <service
             android:name="com.karta.budget.data.notification.TransactionNotificationListener"
             android:exported="true"

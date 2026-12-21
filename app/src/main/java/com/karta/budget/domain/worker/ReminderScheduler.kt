@@ -8,7 +8,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.karta.budget.data.worker.CardDueReminderWorker
-import com.karta.budget.data.worker.ImpulseReminderWorker
+import com.karta.budget.data.worker.ImpulseHoldReminderWorker
 import java.util.concurrent.TimeUnit
 
 /**
@@ -62,23 +62,29 @@ object ReminderScheduler {
         price: Double,
         delayMillis: Long
     ) {
-        val request = OneTimeWorkRequestBuilder<ImpulseReminderWorker>()
+        val request = OneTimeWorkRequestBuilder<ImpulseHoldReminderWorker>()
             .setInitialDelay(delayMillis.coerceAtLeast(1_000L), TimeUnit.MILLISECONDS)
             .setInputData(
                 workDataOf(
-                    ImpulseReminderWorker.KEY_ITEM_ID to itemId,
-                    ImpulseReminderWorker.KEY_ITEM_NAME to itemName,
-                    ImpulseReminderWorker.KEY_PRICE to price
+                    ImpulseHoldReminderWorker.KEY_ITEM_ID to itemId,
+                    ImpulseHoldReminderWorker.KEY_ITEM_NAME to itemName,
+                    ImpulseHoldReminderWorker.KEY_PRICE to price
                 )
             )
             .build()
 
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
-            "karta_impulse_$itemId",
+            impulseWorkName(itemId),
             ExistingWorkPolicy.REPLACE,
             request
         )
     }
+
+    fun cancelImpulseReminder(context: Context, itemId: String) {
+        WorkManager.getInstance(context.applicationContext).cancelUniqueWork(impulseWorkName(itemId))
+    }
+
+    private fun impulseWorkName(itemId: String): String = "karta_impulse_$itemId"
 
     fun cancelAllReminders(context: Context) {
         val workManager = WorkManager.getInstance(context.applicationContext)

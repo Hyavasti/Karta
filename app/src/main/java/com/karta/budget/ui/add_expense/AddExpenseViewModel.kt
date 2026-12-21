@@ -14,6 +14,8 @@ import com.karta.budget.data.repository.WishlistRepository
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.PaymentMethodType
+import com.karta.budget.ui.overview.ImpulsePaymentSelection
+import com.karta.budget.ui.settings.UserPreferencesRepository
 import java.util.Locale
 import java.util.UUID
 import java.time.Instant
@@ -32,7 +34,8 @@ class AddExpenseViewModel(
     private val cashRepository: CashRepository,
     private val eWalletRepository: EWalletRepository,
     private val splitRepository: SplitRepository,
-    private val wishlistRepository: WishlistRepository
+    private val wishlistRepository: WishlistRepository,
+    private val preferencesRepository: UserPreferencesRepository? = null
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AddExpenseState())
@@ -231,16 +234,60 @@ class AddExpenseViewModel(
         }
     }
 
-    fun prefillForWishlist(wishlistItemId: String, title: String, price: Double) {
-        val whole = price.toLong().coerceAtLeast(1L).toString()
-        _state.update {
-            it.copy(
+    fun prefillForWishlist(
+        wishlistItemId: String,
+        title: String,
+        price: Double,
+        paymentSelection: ImpulsePaymentSelection? = null
+    ) {
+        val formatted = String.format(Locale.US, "%.2f", price.coerceAtLeast(1.0))
+        val sanitizedPrice = InputSanitizers.sanitizeDecimalAmount(formatted)
+        _state.update { current ->
+            val resolvedType: PaymentMethodType
+            val resolvedCardId: Long?
+            val resolvedEWalletId: String?
+            when (paymentSelection) {
+                is ImpulsePaymentSelection.Card -> {
+                    val exists = current.availableCards.any { it.id == paymentSelection.cardId }
+                    if (exists) {
+                        resolvedType = PaymentMethodType.CARD
+                        resolvedCardId = paymentSelection.cardId
+                        resolvedEWalletId = null
+                    } else {
+                        resolvedType = PaymentMethodType.CASH
+                        resolvedCardId = null
+                        resolvedEWalletId = null
+                    }
+                }
+                is ImpulsePaymentSelection.EWallet -> {
+                    val exists = current.availableEWallets.any { it.eWallet.id == paymentSelection.eWalletId }
+                    if (exists) {
+                        resolvedType = PaymentMethodType.EWALLET
+                        resolvedCardId = null
+                        resolvedEWalletId = paymentSelection.eWalletId
+                    } else {
+                        resolvedType = PaymentMethodType.CASH
+                        resolvedCardId = null
+                        resolvedEWalletId = null
+                    }
+                }
+                ImpulsePaymentSelection.Cash, null -> {
+                    resolvedType = PaymentMethodType.CASH
+                    resolvedCardId = null
+                    resolvedEWalletId = null
+                }
+            }
+            current.copy(
                 step = AddExpenseStep.DETAILS,
                 pendingWishlistItemId = wishlistItemId,
                 titleInput = InputSanitizers.sanitizeExpenseTitle(title),
-                amountInput = whole,
+                amountInput = sanitizedPrice,
+                selectedPaymentType = resolvedType,
+                selectedCardId = resolvedCardId,
+                selectedEWalletId = resolvedEWalletId,
                 amountError = null,
-                titleError = null
+                titleError = null,
+                paymentMethodError = null
             )
         }
     }
@@ -384,6 +431,12 @@ class AddExpenseViewModel(
                     wishlistRepository.markBoughtById(wishlistId)
                 }
 
+                preferencesRepository?.setLastPaymentMethod(
+                    paymentType = current.selectedPaymentType.name,
+                    cardId = current.selectedCardId,
+                    eWalletId = current.selectedEWalletId
+                )
+
                 _state.value = AddExpenseState(
                     availableCards = current.availableCards,
                     cardSummaries = current.cardSummaries,
@@ -419,7 +472,8 @@ class AddExpenseViewModel(
             cashRepository: CashRepository,
             eWalletRepository: EWalletRepository,
             splitRepository: SplitRepository,
-            wishlistRepository: WishlistRepository
+            wishlistRepository: WishlistRepository,
+            preferencesRepository: UserPreferencesRepository? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -430,7 +484,8 @@ class AddExpenseViewModel(
                         cashRepository = cashRepository,
                         eWalletRepository = eWalletRepository,
                         splitRepository = splitRepository,
-                        wishlistRepository = wishlistRepository
+                        wishlistRepository = wishlistRepository,
+                        preferencesRepository = preferencesRepository
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

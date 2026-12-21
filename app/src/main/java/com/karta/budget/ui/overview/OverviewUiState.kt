@@ -37,6 +37,7 @@ data class OverviewUiState(
     val noSpendStreakDays: Int = 0,
     val wishlistItems: List<WishlistEntity> = emptyList(),
     val savedByWaitingTotal: Double = 0.0,
+    val defaultImpulsePayment: ImpulsePaymentSelection = ImpulsePaymentSelection.Cash,
     val unpaidSplits: List<SplitEntity> = emptyList(),
     val transfers: List<TransferEntity> = emptyList(),
     val isBiometricEnabled: Boolean = true,

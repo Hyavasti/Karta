@@ -32,6 +32,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,12 +69,14 @@ fun OverviewScreen(
     onClearCategoryFilter: () -> Unit,
     onExecuteTransfer: (String, String?, String, String?, Double, Double, String?) -> Unit,
     onVerifyPin: suspend (String) -> Result<Unit>,
-    onAddCoolingItem: (String, Double, String) -> Unit,
+    onAddCoolingItem: (String, Double, String, String?) -> Unit,
     onSkipWishlistItem: (WishlistEntity) -> Unit,
-    onBuyWishlistItem: (WishlistEntity) -> Unit,
+    onBuyWishlistItem: (WishlistEntity, ImpulsePaymentSelection?) -> Unit,
     onRestoreWishlistItem: (WishlistEntity) -> Unit,
     onMarkSplitPaid: (SplitEntity, String, String?) -> Unit,
     onRetry: () -> Unit,
+    openWishlistSignal: Int = 0,
+    onConsumeWishlistSignal: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
@@ -82,6 +85,13 @@ fun OverviewScreen(
     var showAffordabilitySheet by remember { mutableStateOf(false) }
     var showTransferSheet by remember { mutableStateOf(false) }
     var showWishlistSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openWishlistSignal) {
+        if (openWishlistSignal > 0) {
+            showWishlistSheet = true
+            onConsumeWishlistSignal()
+        }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTwoPane = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -393,9 +403,15 @@ fun OverviewScreen(
         ImpulseWishlistSheet(
             items = uiState.wishlistItems,
             savedByWaitingTotal = uiState.savedByWaitingTotal,
+            safeToSpend = uiState.safeToSpend,
+            noSpendStreakDays = uiState.noSpendStreakDays,
+            availableCashBalance = uiState.availableCashBalance,
+            eWalletsWithSpend = uiState.eWalletsWithSpend,
+            cardSummaries = uiState.cardSummaries,
+            defaultPaymentSelection = uiState.defaultImpulsePayment,
             onAddCoolingItem = onAddCoolingItem,
-            onBuyNow = { item ->
-                onBuyWishlistItem(item)
+            onBuyNow = { item, paymentSelection ->
+                onBuyWishlistItem(item, paymentSelection)
                 showWishlistSheet = false
             },
             onSkipIt = onSkipWishlistItem,

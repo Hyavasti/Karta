@@ -16,6 +16,7 @@ data class WishlistEntity(
     val category: String,
     val status: String = STATUS_COOLING, // "COOLING", "BOUGHT", "SKIPPED"
     val unlockAt: Long,
+    val reasonTag: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false

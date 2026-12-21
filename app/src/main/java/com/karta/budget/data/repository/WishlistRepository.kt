@@ -23,7 +23,8 @@ class WishlistRepository(
     suspend fun addCoolingItem(
         itemName: String,
         price: Double,
-        category: String
+        category: String,
+        reasonTag: String? = null
     ): WishlistEntity {
         val now = System.currentTimeMillis()
         val item = WishlistEntity(
@@ -32,6 +33,7 @@ class WishlistRepository(
             category = category,
             status = WishlistEntity.STATUS_COOLING,
             unlockAt = now + WishlistEntity.COOLING_DURATION_MILLIS,
+            reasonTag = reasonTag?.trim()?.takeIf { it.isNotEmpty() },
             createdAt = now,
             updatedAt = now,
             isDeleted = false
@@ -57,6 +59,7 @@ class WishlistRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        runCatching { ReminderScheduler.cancelImpulseReminder(context, item.id) }
         runCatching { onLocalMutation() }
     }
 
@@ -67,6 +70,7 @@ class WishlistRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        runCatching { ReminderScheduler.cancelImpulseReminder(context, item.id) }
         runCatching { onLocalMutation() }
     }
 
@@ -97,6 +101,7 @@ class WishlistRepository(
 
     suspend fun deleteItem(itemId: String) {
         wishlistDao.softDeleteById(itemId, System.currentTimeMillis())
+        runCatching { ReminderScheduler.cancelImpulseReminder(context, itemId) }
         runCatching { onLocalMutation() }
     }
 }

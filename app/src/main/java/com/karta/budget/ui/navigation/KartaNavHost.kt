@@ -80,6 +80,7 @@ import com.karta.budget.ui.components.SyncingTopBanner
 import com.karta.budget.ui.ewallet.AddEWalletSheet
 import com.karta.budget.ui.ewallet.EWalletScreen
 import com.karta.budget.ui.ewallet.EWalletViewModel
+import com.karta.budget.ui.overview.ImpulsePaymentSelection
 import com.karta.budget.ui.overview.OverviewScreen
 import com.karta.budget.ui.overview.OverviewViewModel
 import com.karta.budget.ui.settings.SettingsScreen
@@ -92,6 +93,11 @@ import com.karta.budget.ui.subscriptions.SubscriptionsViewModel
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 
 private const val CARD_DETAIL_ROUTE = "card_detail/{cardId}"
+
+private data class PendingWishlistBuy(
+    val item: WishlistEntity,
+    val paymentSelection: ImpulsePaymentSelection?
+)
 
 private enum class KartaDestination(
     val route: String,
@@ -123,6 +129,8 @@ fun KartaNavHost(
     username: String,
     pendingNotificationDraft: PendingNotificationDraft? = null,
     onConsumeNotificationDraft: () -> Unit = {},
+    openImpulseHoldSignal: Int = 0,
+    onConsumeImpulseHoldSignal: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
@@ -130,7 +138,7 @@ fun KartaNavHost(
     val currentRoute = navBackStackEntry?.destination?.route
 
     var showAddExpenseSheet by remember { mutableStateOf(false) }
-    var pendingWishlistBuy by remember { mutableStateOf<WishlistEntity?>(null) }
+    var pendingWishlistBuy by remember { mutableStateOf<PendingWishlistBuy?>(null) }
     var activeNotificationDraft by remember { mutableStateOf<PendingNotificationDraft?>(null) }
 
     LaunchedEffect(pendingNotificationDraft) {
@@ -138,6 +146,16 @@ fun KartaNavHost(
             activeNotificationDraft = pendingNotificationDraft
             showAddExpenseSheet = true
             onConsumeNotificationDraft()
+        }
+    }
+    LaunchedEffect(openImpulseHoldSignal) {
+        if (openImpulseHoldSignal > 0 && currentRoute != KartaDestination.OVERVIEW.route) {
+            navController.navigate(KartaDestination.OVERVIEW.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = false
+                }
+                launchSingleTop = true
+            }
         }
     }
     var showAddCashSheet by remember { mutableStateOf(false) }
@@ -352,13 +370,15 @@ fun KartaNavHost(
                             onVerifyPin = authRepository::verifyPin,
                             onAddCoolingItem = viewModel::addCoolingItem,
                             onSkipWishlistItem = viewModel::skipWishlistItem,
-                            onBuyWishlistItem = { item ->
-                                pendingWishlistBuy = item
+                            onBuyWishlistItem = { item, paymentSelection ->
+                                pendingWishlistBuy = PendingWishlistBuy(item, paymentSelection)
                                 showAddExpenseSheet = true
                             },
                             onRestoreWishlistItem = viewModel::restoreWishlistItem,
                             onMarkSplitPaid = viewModel::markSplitPaid,
-                            onRetry = viewModel::retry
+                            onRetry = viewModel::retry,
+                            openWishlistSignal = openImpulseHoldSignal,
+                            onConsumeWishlistSignal = onConsumeImpulseHoldSignal
                         )
                     }
 
@@ -491,15 +511,17 @@ fun KartaNavHost(
                 cashRepository = cashRepository,
                 eWalletRepository = eWalletRepository,
                 splitRepository = splitRepository,
-                wishlistRepository = wishlistRepository
+                wishlistRepository = wishlistRepository,
+                preferencesRepository = preferencesRepository
             )
         )
         LaunchedEffect(pendingWishlistBuy) {
-            pendingWishlistBuy?.let { item ->
+            pendingWishlistBuy?.let { pending ->
                 addExpenseViewModel.prefillForWishlist(
-                    wishlistItemId = item.id,
-                    title = item.itemName,
-                    price = item.price
+                    wishlistItemId = pending.item.id,
+                    title = pending.item.itemName,
+                    price = pending.item.price,
+                    paymentSelection = pending.paymentSelection
                 )
                 pendingWishlistBuy = null
             }

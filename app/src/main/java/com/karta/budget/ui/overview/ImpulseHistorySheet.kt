@@ -71,6 +71,11 @@ fun ImpulseHistorySheet(
     val skippedCount = remember(allHistoryItems) {
         allHistoryItems.count { it.status == WishlistEntity.STATUS_SKIPPED }
     }
+    val totalSaved = remember(allHistoryItems) {
+        allHistoryItems
+            .filter { it.status == WishlistEntity.STATUS_SKIPPED }
+            .sumOf { it.price }
+    }
     val boughtCount = remember(allHistoryItems) {
         allHistoryItems.count { it.status == WishlistEntity.STATUS_BOUGHT }
     }
@@ -106,6 +111,11 @@ fun ImpulseHistorySheet(
                     text = "Cooling History",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+
+                ImpulseSavedSummaryCard(
+                    totalSaved = totalSaved,
+                    skippedCount = skippedCount
                 )
 
                 Row(

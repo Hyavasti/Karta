@@ -59,7 +59,8 @@ class OverviewViewModel(
         val eWallets: List<EWalletWithSpend>,
         val cards: List<CardSummary>,
         val safeToSpend: SafeToSpendSummary,
-        val isBiometricEnabled: Boolean
+        val isBiometricEnabled: Boolean,
+        val defaultImpulsePayment: ImpulsePaymentSelection
     )
 
     private data class SmartToolsSnapshot(
@@ -115,12 +116,36 @@ class OverviewViewModel(
             cycleType = prefs.budgetCycleType,
             customPaydayDay = prefs.customPaydayDay
         )
+        val defaultImpulsePayment = when (prefs.lastPaymentType) {
+            "CARD" -> {
+                val card = prefs.lastPaymentCardId?.let { id ->
+                    cards.firstOrNull { it.card.id == id }?.card
+                }
+                if (card != null) {
+                    ImpulsePaymentSelection.Card(cardId = card.id, isDebit = card.isDebit)
+                } else {
+                    ImpulsePaymentSelection.Cash
+                }
+            }
+            "EWALLET" -> {
+                val wallet = prefs.lastPaymentEWalletId?.let { id ->
+                    eWallets.firstOrNull { it.eWallet.id == id }?.eWallet
+                }
+                if (wallet != null) {
+                    ImpulsePaymentSelection.EWallet(eWalletId = wallet.id)
+                } else {
+                    ImpulsePaymentSelection.Cash
+                }
+            }
+            else -> ImpulsePaymentSelection.Cash
+        }
         BudgetSnapshot(
             availableCash = availableCash,
             eWallets = eWallets,
             cards = cards,
             safeToSpend = safeToSpend,
-            isBiometricEnabled = prefs.biometricEnabled
+            isBiometricEnabled = prefs.biometricEnabled,
+            defaultImpulsePayment = defaultImpulsePayment
         )
     }
 
@@ -193,6 +218,7 @@ class OverviewViewModel(
                     noSpendStreakDays = smartTools.noSpendStreakDays,
                     wishlistItems = smartTools.wishlistItems,
                     savedByWaitingTotal = smartTools.savedByWaitingTotal,
+                    defaultImpulsePayment = snapshot.defaultImpulsePayment,
                     unpaidSplits = smartTools.unpaidSplits,
                     transfers = smartTools.transfers,
                     isBiometricEnabled = snapshot.isBiometricEnabled,
@@ -253,9 +279,14 @@ class OverviewViewModel(
         }
     }
 
-    fun addCoolingItem(itemName: String, price: Double, category: String) {
+    fun addCoolingItem(
+        itemName: String,
+        price: Double,
+        category: String,
+        reasonTag: String? = null
+    ) {
         viewModelScope.launch {
-            wishlistRepository.addCoolingItem(itemName, price, category)
+            wishlistRepository.addCoolingItem(itemName, price, category, reasonTag)
         }
     }
 

@@ -33,10 +33,13 @@ git push
 - adb shell am start -n com.karta.budget/.MainActivity --ed extra_draft_amount 30.80 --es extra_draft_note "Jollibee" --es extra_draft_provider "GCash"
 - & "S:\Android\Sdk\platform-tools\adb.exe" shell am start -n com.karta.budget/.MainActivity --ed extra_draft_amount 1.50 --es extra_draft_note "GrabFood" --es extra_draft_provider "Maya"
 - & "S:\Android\Sdk\platform-tools\adb.exe" shell am start -n com.karta.budget/.MainActivity --ed extra_draft_amount 1.00 --es extra_draft_note "Jacob Beecher" --es extra_draft_provider "BDO"
-- & "S:\Android\Sdk\platform-tools\adb.exe" shell am start -n com.karta.budget/.MainActivity --ed extra_draft_amount 1.00 --es extra_draft_note "Juan Dela Cruz" --es extra_draft_provider "SeaBank"
+- & "S:\Android\Sdk\platform-tools\adb.exe" shell am start -n com.karta.budget/.MainActivity --ed extra_draft_amount 30.75 --es extra_draft_note "Juan Dela Cruz" --es extra_draft_provider "SeaBank"
 
 .\gradlew.bat testDebugUnitTest --tests "*.WalletNotificationParserTest"
 
 
 --find bank or e-wallet packge name installed in phone---------
 & "S:\Android\Sdk\platform-tools\adb.exe" shell pm list packages | findstr /i "bdo bpi unionbank metrobank seabank maribank gotyme gcash paymaya rcbc cimb landbank securitybank"
+
+& "S:\Android\Sdk\platform-tools\adb.exe" shell am force-stop com.karta.budget
+& "S:\Android\Sdk\platform-tools\adb.exe" shell am start -n com.karta.budget/.MainActivity --ed extra_draft_amount 30.75 --es extra_draft_note '"Juan Dela Cruz"' --es extra_draft_provider "SeaBank"
