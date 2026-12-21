@@ -24,6 +24,7 @@ data class UserPreferences(
     val budgetCycleType: BudgetCycleType = BudgetCycleType.END_OF_MONTH,
     val customPaydayDay: Int? = null,
     val smartCaptureEnabled: Boolean = false,
+    val smartCaptureAutoLog: Boolean = false,
     val username: String = "",
     val displayName: String = "",
     val rememberedUsername: String = "",
@@ -79,6 +80,7 @@ class UserPreferencesRepository(
             budgetCycleType = budgetCycleType,
             customPaydayDay = customPaydayDay,
             smartCaptureEnabled = prefs[KEY_SMART_CAPTURE_ENABLED] ?: false,
+            smartCaptureAutoLog = prefs[KEY_SMART_CAPTURE_AUTO_LOG] ?: false,
             username = prefs[KEY_USERNAME].orEmpty(),
             displayName = prefs[KEY_DISPLAY_NAME].orEmpty(),
             rememberedUsername = prefs[KEY_REMEMBERED_USERNAME].orEmpty(),
@@ -137,6 +139,12 @@ class UserPreferencesRepository(
     suspend fun setSmartCaptureEnabled(enabled: Boolean) {
         context.kartaPreferencesStore.edit { prefs ->
             prefs[KEY_SMART_CAPTURE_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setSmartCaptureAutoLog(enabled: Boolean) {
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs[KEY_SMART_CAPTURE_AUTO_LOG] = enabled
         }
     }
 
@@ -212,6 +220,7 @@ class UserPreferencesRepository(
         val KEY_REMEMBER_ME = booleanPreferencesKey("remember_me")
         val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
         val KEY_SMART_CAPTURE_ENABLED = booleanPreferencesKey("smart_capture_enabled")
+        val KEY_SMART_CAPTURE_AUTO_LOG = booleanPreferencesKey("smart_capture_auto_log")
         val KEY_NEON_SYNC_ID = stringPreferencesKey("neon_sync_id")
         val KEY_SESSION_TOKEN = stringPreferencesKey("session_token")
         val KEY_LAST_SYNCED_TIMESTAMP = longPreferencesKey("last_synced_timestamp")

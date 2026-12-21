@@ -80,6 +80,7 @@ fun SettingsScreen(
     onCurrencySelected: (AppCurrency) -> Unit,
     onBudgetCycleSelected: (BudgetCycleType, Int?) -> Unit,
     onSmartCaptureToggle: (Boolean) -> Unit,
+    onSmartCaptureAutoLogToggle: (Boolean) -> Unit,
     onStartEditProfile: () -> Unit,
     onCancelEditProfile: () -> Unit,
     onUsernameChange: (String) -> Unit,
@@ -163,7 +164,9 @@ fun SettingsScreen(
                     )
                     SmartCaptureSettingsCard(
                         enabled = state.smartCaptureEnabled,
-                        onToggle = onSmartCaptureToggle
+                        autoLogEnabled = state.smartCaptureAutoLog,
+                        onToggle = onSmartCaptureToggle,
+                        onAutoLogToggle = onSmartCaptureAutoLogToggle
                     )
                     AppearanceSectionCard(
                         state = state,
@@ -209,7 +212,9 @@ fun SettingsScreen(
                 item(key = "settings_smart_capture") {
                     SmartCaptureSettingsCard(
                         enabled = state.smartCaptureEnabled,
-                        onToggle = onSmartCaptureToggle
+                        autoLogEnabled = state.smartCaptureAutoLog,
+                        onToggle = onSmartCaptureToggle,
+                        onAutoLogToggle = onSmartCaptureAutoLogToggle
                     )
                 }
                 item(key = "settings_appearance") {

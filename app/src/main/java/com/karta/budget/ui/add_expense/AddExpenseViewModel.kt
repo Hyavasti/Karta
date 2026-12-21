@@ -3,6 +3,7 @@ package com.karta.budget.ui.add_expense
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.ExpenseEntity
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
@@ -13,6 +14,7 @@ import com.karta.budget.data.repository.WishlistRepository
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.PaymentMethodType
+import java.util.Locale
 import java.util.UUID
 import java.time.Instant
 import java.time.LocalDate
@@ -58,21 +60,15 @@ class AddExpenseViewModel(
                 _state.update { current ->
                     val providerToMatch = pendingProviderToMatch
                     if (providerToMatch != null && current.selectedEWalletId == null) {
-                        val matched = wallets.firstOrNull {
-                            it.eWallet.provider.equals(providerToMatch, ignoreCase = true)
-                        }
+                        val matched = findMatchingEWallet(wallets, providerToMatch)
                         pendingProviderToMatch = null
-                        if (matched != null) {
-                            current.copy(
-                                availableEWallets = wallets,
-                                selectedPaymentType = PaymentMethodType.EWALLET,
-                                selectedEWalletId = matched.eWallet.id,
-                                selectedCardId = null,
-                                paymentMethodError = null
-                            )
-                        } else {
-                            current.copy(availableEWallets = wallets)
-                        }
+                        current.copy(
+                            availableEWallets = wallets,
+                            selectedPaymentType = PaymentMethodType.EWALLET,
+                            selectedEWalletId = matched?.eWallet?.id,
+                            selectedCardId = null,
+                            paymentMethodError = null
+                        )
                     } else {
                         current.copy(availableEWallets = wallets)
                     }
@@ -82,7 +78,7 @@ class AddExpenseViewModel(
     }
 
     fun onAmountChange(input: String) {
-        val sanitized = InputSanitizers.sanitizeWholeAmount(input)
+        val sanitized = InputSanitizers.sanitizeDecimalAmount(input)
         _state.update { it.copy(amountInput = sanitized, amountError = null) }
     }
 
@@ -97,7 +93,7 @@ class AddExpenseViewModel(
 
     fun proceedToStepTwo() {
         val current = _state.value
-        val amountError = InputSanitizers.validateWholeAmount(
+        val amountError = InputSanitizers.validateDecimalAmount(
             input = current.amountInput,
             emptyMessage = "Price is required"
         )
@@ -250,27 +246,18 @@ class AddExpenseViewModel(
     }
 
     fun prefillFromNotification(amount: Double, note: String?, provider: String) {
-        val whole = kotlin.math.round(amount).toLong().coerceAtLeast(1L).toString()
-        val sanitizedAmount = InputSanitizers.sanitizeWholeAmount(whole)
+        val coerced = amount.coerceAtLeast(1.0)
+        val formattedAmount = String.format(Locale.US, "%.2f", coerced)
+        val sanitizedAmount = InputSanitizers.sanitizeDecimalAmount(formattedAmount)
         val sanitizedTitle = InputSanitizers.sanitizeExpenseTitle(note.orEmpty())
         _state.update { current ->
-            val matchedWallet = current.availableEWallets.firstOrNull {
-                it.eWallet.provider.equals(provider, ignoreCase = true)
-            }
-            if (current.availableEWallets.isEmpty()) {
-                pendingProviderToMatch = provider
-            } else {
-                pendingProviderToMatch = null
-            }
+            val matchedWallet = findMatchingEWallet(current.availableEWallets, provider)
+            pendingProviderToMatch = if (current.availableEWallets.isEmpty()) provider else null
             current.copy(
                 step = AddExpenseStep.DETAILS,
                 amountInput = sanitizedAmount,
                 titleInput = sanitizedTitle,
-                selectedPaymentType = if (matchedWallet != null) {
-                    PaymentMethodType.EWALLET
-                } else {
-                    PaymentMethodType.CASH
-                },
+                selectedPaymentType = PaymentMethodType.EWALLET,
                 selectedEWalletId = matchedWallet?.eWallet?.id,
                 selectedCardId = null,
                 amountError = null,
@@ -281,11 +268,25 @@ class AddExpenseViewModel(
         }
     }
 
+    private fun findMatchingEWallet(
+        wallets: List<EWalletWithSpend>,
+        provider: String
+    ): EWalletWithSpend? {
+        val normalized = provider.trim()
+        if (normalized.isEmpty()) return null
+        return wallets.firstOrNull { wallet ->
+            wallet.eWallet.provider.equals(normalized, ignoreCase = true) ||
+                wallet.eWallet.displayName().contains(normalized, ignoreCase = true) ||
+                (normalized.equals("Maya", ignoreCase = true) &&
+                    wallet.eWallet.provider.equals("PayMaya", ignoreCase = true))
+        }
+    }
+
     fun saveExpense(onSaved: () -> Unit) {
         val current = _state.value
         if (current.isSaving) return
 
-        val totalAmount = current.amountInput.toLongOrNull()?.toDouble()
+        val totalAmount = current.amountInput.toDoubleOrNull()
         if (totalAmount == null || totalAmount < 1.0 || current.titleInput.trim().isBlank()) {
             _state.update { it.copy(step = AddExpenseStep.DETAILS) }
             return

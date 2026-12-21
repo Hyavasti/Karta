@@ -9,57 +9,59 @@ data class ParsedTransactionDraft(
 )
 
 /**
- * 100% on-device regex parser for GCash, Maya, and GoTyme outgoing payment notifications.
+ * 100% on-device regex parser for outgoing payment and transfer notifications
+ * across supported Philippine banks and e-wallets.
  */
 object WalletNotificationParser {
 
-    private val PACKAGE_TO_PROVIDER = mapOf(
-        "com.globe.gcash.android" to "GCash",
-        "com.paymaya" to "PayMaya",
-        "com.gotyme.app" to "GoTyme",
-        "ph.com.gotyme.app" to "GoTyme",
-        "com.gotyme" to "GoTyme"
-    )
-
     private val IGNORE_KEYWORDS = listOf(
+        "received",
+        "credited",
         "otp",
+        "one-time pin",
         "one-time password",
         "verification code",
-        "promo",
         "cashback",
-        "win ",
-        "discount",
-        "voucher",
-        "received",
-        "you have received",
-        "cash in",
-        "credited to your",
-        "balance is",
-        "available balance"
+        "promo",
+        "reward",
+        "balance",
+        "failed",
+        "unsuccessful",
+        "reversed",
+        "refund",
+        "cash in"
     )
 
     private val OUTGOING_KEYWORDS = listOf(
-        "paid",
         "sent",
-        "payment",
-        "purchased",
+        "paid",
         "transferred",
-        "deducted",
-        "spent"
+        "send money",
+        "payment",
+        "transfer complete",
+        "transfer successful",
+        "fund transfer"
     )
 
-    private val AMOUNT_REGEX = Regex("""(?:₱|PHP|Php|P)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)""")
-    private val MERCHANT_REGEX = Regex("""(?:to|at)\s+([A-Za-z0-9][A-Za-z0-9 &'._-]{1,40}?)(?:\s+(?:on|via|using|with|ref|reference|for|was|is|has)\b|[.,!]|$)""", RegexOption.IGNORE_CASE)
+    private val AMOUNT_REGEX = Regex(
+        """(?:PHP|Php|₱|P)\s*([\d,]+(?:\.\d{1,2})?)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val MERCHANT_REGEX = Regex(
+        """(?:to|at)\s+([A-Za-z0-9][A-Za-z0-9 &'._-]{1,40}?)(?:\s+(?:via|using|on|was|ref|reference|for|is|has)\b|\s*\(|[.,!]|$)""",
+        RegexOption.IGNORE_CASE
+    )
 
     fun isSupportedPackage(packageName: String): Boolean =
-        PACKAGE_TO_PROVIDER.containsKey(packageName)
+        WalletProviderRegistry.isSupportedPackage(packageName)
 
     fun parse(
         packageName: String,
         title: String?,
         body: String?
     ): ParsedTransactionDraft? {
-        val provider = PACKAGE_TO_PROVIDER[packageName] ?: return null
+        val provider = WalletProviderRegistry.resolveProvider(packageName) ?: return null
         val combined = listOfNotNull(title?.trim(), body?.trim())
             .filter { it.isNotEmpty() }
             .joinToString(" ")

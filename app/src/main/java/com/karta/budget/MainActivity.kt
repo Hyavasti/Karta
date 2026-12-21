@@ -259,8 +259,8 @@ class MainActivity : FragmentActivity() {
 
     private fun extractNotificationDraft(intent: Intent?): PendingNotificationDraft? {
         if (intent == null) return null
-        if (!intent.hasExtra(TransactionNotificationListener.EXTRA_DRAFT_AMOUNT)) return null
-        val amount = intent.getDoubleExtra(TransactionNotificationListener.EXTRA_DRAFT_AMOUNT, -1.0)
+        val rawAmount = intent.extras?.get(TransactionNotificationListener.EXTRA_DRAFT_AMOUNT)
+        val amount = (rawAmount as? Number)?.toDouble() ?: return null
         if (amount < 1.0) return null
         val note = intent.getStringExtra(TransactionNotificationListener.EXTRA_DRAFT_NOTE)
         val provider = intent.getStringExtra(TransactionNotificationListener.EXTRA_DRAFT_PROVIDER) ?: return null

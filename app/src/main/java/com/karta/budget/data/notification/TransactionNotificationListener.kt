@@ -15,6 +15,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.karta.budget.MainActivity
+import com.karta.budget.data.local.AppDatabase
+import com.karta.budget.data.local.entity.ExpenseEntity
+import com.karta.budget.domain.model.ExpenseCategory
+import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.settings.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,12 +33,12 @@ import kotlinx.coroutines.launch
  */
 class TransactionNotificationListener : NotificationListenerService() {
 
-    private val listenerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val listenerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         val packageName = sbn.packageName ?: return
-        if (!WalletNotificationParser.isSupportedPackage(packageName)) return
+        if (!WalletProviderRegistry.isSupportedPackage(packageName)) return
 
         val extras = sbn.notification?.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
@@ -54,11 +58,59 @@ class TransactionNotificationListener : NotificationListenerService() {
 
             ensureNotificationChannel(applicationContext)
             val formattedAmount = prefs.currency.format(draft.amount)
-            val contentTitle = "Log $formattedAmount from ${draft.provider}?"
-            val contentText = if (!draft.merchantName.isNullOrBlank()) {
-                "Paid to ${draft.merchantName}. Tap to review and save."
+            val resolvedNote = InputSanitizers.sanitizeExpenseTitle(
+                draft.merchantName?.takeIf { it.isNotBlank() } ?: draft.provider
+            ).ifBlank { draft.provider }
+
+            val contentTitle: String
+            val contentText: String
+            if (prefs.smartCaptureAutoLog) {
+                val now = System.currentTimeMillis()
+                val database = AppDatabase.getInstance(applicationContext)
+                val matchedWalletId = database.eWalletDao()
+                    .observeAllEWallets()
+                    .first()
+                    .firstOrNull { wallet ->
+                        wallet.provider.equals(draft.provider, ignoreCase = true) ||
+                            (draft.provider.equals("Maya", ignoreCase = true) &&
+                                wallet.provider.equals("PayMaya", ignoreCase = true))
+                    }
+                    ?.id
+                val duplicateCount = database.expenseDao().countRecentDuplicateExpense(
+                    sinceTimestamp = now - DEDUP_WINDOW_MILLIS,
+                    amount = draft.amount,
+                    title = resolvedNote,
+                    eWalletId = matchedWalletId
+                )
+                if (duplicateCount > 0) return@launch
+
+                database.expenseDao().upsert(
+                    ExpenseEntity(
+                        title = resolvedNote,
+                        amount = draft.amount,
+                        category = ExpenseCategory.OTHER,
+                        customCategoryLabel = DEFAULT_AUTO_LOG_LABEL,
+                        timestamp = now,
+                        cardId = null,
+                        eWalletId = matchedWalletId,
+                        updatedAt = now,
+                        isDeleted = false
+                    )
+                )
+
+                contentTitle = "Auto-logged $formattedAmount from ${draft.provider}"
+                contentText = if (!draft.merchantName.isNullOrBlank()) {
+                    "Saved \"${draft.merchantName}\" under Other / Uncategorized. Tap to review."
+                } else {
+                    "Saved under Other / Uncategorized. Tap to review."
+                }
             } else {
-                "Tap to review and save."
+                contentTitle = "Log $formattedAmount from ${draft.provider}?"
+                contentText = if (!draft.merchantName.isNullOrBlank()) {
+                    "Paid to ${draft.merchantName}. Tap to review and save."
+                } else {
+                    "Tap to review and save."
+                }
             }
 
             val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {
@@ -134,6 +186,8 @@ class TransactionNotificationListener : NotificationListenerService() {
         const val EXTRA_DRAFT_AMOUNT = "extra_draft_amount"
         const val EXTRA_DRAFT_NOTE = "extra_draft_note"
         const val EXTRA_DRAFT_PROVIDER = "extra_draft_provider"
+        private const val DEFAULT_AUTO_LOG_LABEL = "Uncategorized"
+        private const val DEDUP_WINDOW_MILLIS = 5 * 60 * 1000L
         private const val NOTIFICATION_ID_OFFSET = 40_000
     }
 }

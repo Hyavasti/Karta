@@ -22,6 +22,7 @@ import java.lang.Class;
 import java.lang.Double;
 import java.lang.Exception;
 import java.lang.IllegalStateException;
+import java.lang.Integer;
 import java.lang.Long;
 import java.lang.Object;
 import java.lang.Override;
@@ -441,6 +442,69 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             _result = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpEWalletId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
           } else {
             _result = null;
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+          _statement.release();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
+  public Object countRecentDuplicateExpense(final long sinceTimestamp, final double amount,
+      final String title, final String eWalletId, final Continuation<? super Integer> $completion) {
+    final String _sql = "\n"
+            + "        SELECT COUNT(*) FROM expenses\n"
+            + "        WHERE isDeleted = 0\n"
+            + "            AND timestamp >= ?\n"
+            + "            AND ABS(amount - ?) < 0.005\n"
+            + "            AND LOWER(title) = LOWER(?)\n"
+            + "            AND (\n"
+            + "                (? IS NOT NULL AND eWalletId = ?)\n"
+            + "                OR (? IS NULL AND eWalletId IS NULL)\n"
+            + "            )\n"
+            + "        ";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 6);
+    int _argIndex = 1;
+    _statement.bindLong(_argIndex, sinceTimestamp);
+    _argIndex = 2;
+    _statement.bindDouble(_argIndex, amount);
+    _argIndex = 3;
+    _statement.bindString(_argIndex, title);
+    _argIndex = 4;
+    if (eWalletId == null) {
+      _statement.bindNull(_argIndex);
+    } else {
+      _statement.bindString(_argIndex, eWalletId);
+    }
+    _argIndex = 5;
+    if (eWalletId == null) {
+      _statement.bindNull(_argIndex);
+    } else {
+      _statement.bindString(_argIndex, eWalletId);
+    }
+    _argIndex = 6;
+    if (eWalletId == null) {
+      _statement.bindNull(_argIndex);
+    } else {
+      _statement.bindString(_argIndex, eWalletId);
+    }
+    final CancellationSignal _cancellationSignal = DBUtil.createCancellationSignal();
+    return CoroutinesRoom.execute(__db, false, _cancellationSignal, new Callable<Integer>() {
+      @Override
+      @NonNull
+      public Integer call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final Integer _result;
+          if (_cursor.moveToFirst()) {
+            final int _tmp;
+            _tmp = _cursor.getInt(0);
+            _result = _tmp;
+          } else {
+            _result = 0;
           }
           return _result;
         } finally {

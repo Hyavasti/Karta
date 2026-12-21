@@ -2,6 +2,7 @@ package com.karta.budget.ui.settings
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -35,7 +37,9 @@ import com.karta.budget.ui.theme.KartaWarning
 @Composable
 fun SmartCaptureSettingsCard(
     enabled: Boolean,
+    autoLogEnabled: Boolean,
     onToggle: (Boolean) -> Unit,
+    onAutoLogToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -89,7 +93,7 @@ fun SmartCaptureSettingsCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "On-device only. Reads only GCash, Maya, and GoTyme payment alerts to suggest quick expense drafts.",
+                        text = "On-device only. Reads payment alerts from supported PH banks and e-wallets (GCash, Maya, GoTyme, BDO, BPI, UnionBank, Metrobank, Security Bank, RCBC, SeaBank, CIMB, LANDBANK) to suggest quick expense drafts.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -114,6 +118,52 @@ fun SmartCaptureSettingsCard(
                         checkedTrackColor = MaterialTheme.colorScheme.primary
                     )
                 )
+            }
+
+            AnimatedVisibility(visible = enabled && hasNotificationAccess) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HorizontalDivider(
+                        thickness = KartaHairlineBorderWidth,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Auto-log transactions",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Automatically save detected payments to Expenses (Other / Uncategorized) with 5-minute duplicate protection.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Switch(
+                            checked = autoLogEnabled,
+                            onCheckedChange = onAutoLogToggle,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+                }
             }
 
             if (enabled && !hasNotificationAccess) {

@@ -464,6 +464,7 @@ fun KartaNavHost(
                             onCurrencySelected = settingsViewModel::setCurrency,
                             onBudgetCycleSelected = settingsViewModel::setBudgetCycle,
                             onSmartCaptureToggle = settingsViewModel::setSmartCaptureEnabled,
+                            onSmartCaptureAutoLogToggle = settingsViewModel::setSmartCaptureAutoLog,
                             onStartEditProfile = settingsViewModel::startEditingProfile,
                             onCancelEditProfile = settingsViewModel::cancelEditingProfile,
                             onUsernameChange = settingsViewModel::onUsernameDraftChange,

@@ -36,6 +36,26 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE id = :expenseId LIMIT 1")
     suspend fun getById(expenseId: Long): ExpenseEntity?
 
+    @Query(
+        """
+        SELECT COUNT(*) FROM expenses
+        WHERE isDeleted = 0
+            AND timestamp >= :sinceTimestamp
+            AND ABS(amount - :amount) < 0.005
+            AND LOWER(title) = LOWER(:title)
+            AND (
+                (:eWalletId IS NOT NULL AND eWalletId = :eWalletId)
+                OR (:eWalletId IS NULL AND eWalletId IS NULL)
+            )
+        """
+    )
+    suspend fun countRecentDuplicateExpense(
+        sinceTimestamp: Long,
+        amount: Double,
+        title: String,
+        eWalletId: String?
+    ): Int
+
     @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND timestamp >= :startTimestamp")
     fun observeTotalAmountSince(startTimestamp: Long): Flow<Double>
 

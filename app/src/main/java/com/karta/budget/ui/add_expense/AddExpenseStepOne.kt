@@ -99,7 +99,7 @@ fun AddExpenseStepOne(
                 { Text(text = error, color = MaterialTheme.colorScheme.error) }
             },
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number,
+                keyboardType = KeyboardType.Decimal,
                 imeAction = ImeAction.Next
             ),
             shape = RoundedCornerShape(14.dp),

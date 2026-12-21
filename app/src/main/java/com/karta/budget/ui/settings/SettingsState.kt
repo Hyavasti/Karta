@@ -14,6 +14,7 @@ data class SettingsState(
     val biometricEnabled: Boolean = true,
     val isBiometricSupported: Boolean = false,
     val smartCaptureEnabled: Boolean = false,
+    val smartCaptureAutoLog: Boolean = false,
     val lastSyncedTimestamp: Long? = null,
     val hasPendingSync: Boolean = false,
     val showSignOutConfirmDialog: Boolean = false,
