@@ -42,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,12 @@ import java.util.Locale
 private val CashDateTimeFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("MMM d · h:mm a", Locale.US)
 
+private enum class CashFilter(val label: String) {
+    ALL("All"),
+    CASH_IN("Cash In"),
+    EXPENSES("Expenses")
+}
+
 @Composable
 fun CashScreen(
     uiState: CashUiState,
@@ -70,6 +78,14 @@ fun CashScreen(
 ) {
     var entryPendingDelete by remember { mutableStateOf<CashEntryEntity?>(null) }
     var selectedTimelineItem by remember { mutableStateOf<CashTimelineItem?>(null) }
+    var selectedFilter by remember { mutableStateOf(CashFilter.ALL) }
+    val filteredItems = remember(uiState.timelineItems, selectedFilter) {
+        when (selectedFilter) {
+            CashFilter.ALL -> uiState.timelineItems
+            CashFilter.CASH_IN -> uiState.timelineItems.filterIsInstance<CashTimelineItem.CashIn>()
+            CashFilter.EXPENSES -> uiState.timelineItems.filterIsInstance<CashTimelineItem.CashExpense>()
+        }
+    }
     val configuration = LocalConfiguration.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -93,6 +109,10 @@ fun CashScreen(
                         totalCashAdded = uiState.totalCashAdded,
                         totalCashSpent = uiState.totalCashSpent
                     )
+                    CashFilterChipsRow(
+                        selectedFilter = selectedFilter,
+                        onFilterSelected = { selectedFilter = it }
+                    )
                 }
 
                 LazyColumn(
@@ -106,13 +126,16 @@ fun CashScreen(
                         item(key = "cash_loading_land") {
                             ListCardSkeleton(count = 4)
                         }
-                    } else if (uiState.timelineItems.isEmpty()) {
+                    } else if (filteredItems.isEmpty()) {
                         item(key = "cash_empty_land") {
-                            CashEmptyState(onOpenAddCash = onOpenAddCash)
+                            CashEmptyState(
+                                filter = selectedFilter,
+                                onOpenAddCash = onOpenAddCash
+                            )
                         }
                     } else {
                         items(
-                            items = uiState.timelineItems,
+                            items = filteredItems,
                             key = { it.key }
                         ) { item ->
                             when (item) {
@@ -150,17 +173,27 @@ fun CashScreen(
                     )
                 }
 
+                item(key = "cash_filters") {
+                    CashFilterChipsRow(
+                        selectedFilter = selectedFilter,
+                        onFilterSelected = { selectedFilter = it }
+                    )
+                }
+
                 if (uiState.isLoading) {
                     item(key = "cash_loading") {
                         ListCardSkeleton(count = 4)
                     }
-                } else if (uiState.timelineItems.isEmpty()) {
+                } else if (filteredItems.isEmpty()) {
                     item(key = "cash_empty") {
-                        CashEmptyState(onOpenAddCash = onOpenAddCash)
+                        CashEmptyState(
+                            filter = selectedFilter,
+                            onOpenAddCash = onOpenAddCash
+                        )
                     }
                 } else {
                     items(
-                        items = uiState.timelineItems,
+                        items = filteredItems,
                         key = { it.key }
                     ) { item ->
                         when (item) {
@@ -423,9 +456,67 @@ private fun CashEntryListItem(
 }
 
 @Composable
+private fun CashFilterChipsRow(
+    selectedFilter: CashFilter,
+    onFilterSelected: (CashFilter) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        CashFilter.entries.forEach { filter ->
+            val isSelected = filter == selectedFilter
+            Surface(
+                onClick = { onFilterSelected(filter) },
+                shape = CircleShape,
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                border = if (isSelected) null else BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 38.dp)
+                    .semantics { selected = isSelected }
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = filter.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CashEmptyState(
+    filter: CashFilter,
     onOpenAddCash: () -> Unit
 ) {
+    val (title, subtitle, showAddCashButton) = when (filter) {
+        CashFilter.ALL -> Triple(
+            "No cash activity yet",
+            "Add cash inflows like salary, allowance, or gifts to track your available cash on hand.",
+            true
+        )
+        CashFilter.CASH_IN -> Triple(
+            "No cash inflows yet",
+            "Tap + to add cash inflows like salary, allowance, or gifts.",
+            true
+        )
+        CashFilter.EXPENSES -> Triple(
+            "No cash expenses yet",
+            "Expenses paid using Cash will appear here.",
+            false
+        )
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -440,27 +531,29 @@ private fun CashEmptyState(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "No cash activity yet",
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Add cash inflows like salary, allowance, or gifts to track your available cash on hand.",
+                text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-            Button(
-                onClick = onOpenAddCash,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-            ) {
-                Text("Add Cash")
+            if (showAddCashButton) {
+                Button(
+                    onClick = onOpenAddCash,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Add Cash")
+                }
             }
         }
     }

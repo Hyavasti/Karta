@@ -3,6 +3,7 @@ package com.karta.budget.ui.overview
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -28,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +49,12 @@ import java.util.Locale
 private val ImpulseTimeFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a", Locale.US)
 
+private enum class ImpulseHistoryFilter(val label: String) {
+    ALL("All"),
+    SKIPPED("Skipped"),
+    BOUGHT("Bought")
+}
+
 @Composable
 fun ImpulseHistorySheet(
     items: List<WishlistEntity>,
@@ -53,10 +62,24 @@ fun ImpulseHistorySheet(
     onDismiss: () -> Unit
 ) {
     val currency = LocalAppCurrency.current
-    val historyItems = remember(items) {
+    val allHistoryItems = remember(items) {
         items.filter {
             it.status == WishlistEntity.STATUS_SKIPPED || it.status == WishlistEntity.STATUS_BOUGHT
         }.sortedByDescending { it.updatedAt }
+    }
+    var selectedFilter by remember { mutableStateOf(ImpulseHistoryFilter.ALL) }
+    val skippedCount = remember(allHistoryItems) {
+        allHistoryItems.count { it.status == WishlistEntity.STATUS_SKIPPED }
+    }
+    val boughtCount = remember(allHistoryItems) {
+        allHistoryItems.count { it.status == WishlistEntity.STATUS_BOUGHT }
+    }
+    val historyItems = remember(allHistoryItems, selectedFilter) {
+        when (selectedFilter) {
+            ImpulseHistoryFilter.ALL -> allHistoryItems
+            ImpulseHistoryFilter.SKIPPED -> allHistoryItems.filter { it.status == WishlistEntity.STATUS_SKIPPED }
+            ImpulseHistoryFilter.BOUGHT -> allHistoryItems.filter { it.status == WishlistEntity.STATUS_BOUGHT }
+        }
     }
     var itemPendingRestore by remember { mutableStateOf<WishlistEntity?>(null) }
 
@@ -85,7 +108,50 @@ fun ImpulseHistorySheet(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ImpulseHistoryFilter.entries.forEach { filter ->
+                        val isSelected = filter == selectedFilter
+                        val chipText = when (filter) {
+                            ImpulseHistoryFilter.ALL -> "All (${allHistoryItems.size})"
+                            ImpulseHistoryFilter.SKIPPED -> "Skipped ($skippedCount)"
+                            ImpulseHistoryFilter.BOUGHT -> "Bought ($boughtCount)"
+                        }
+                        Surface(
+                            onClick = { selectedFilter = filter },
+                            shape = CircleShape,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (isSelected) null else BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 36.dp)
+                                .semantics { selected = isSelected }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = chipText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (historyItems.isEmpty()) {
+                    val (emptyTitle, emptySubtitle) = when (selectedFilter) {
+                        ImpulseHistoryFilter.ALL -> "No cooling history yet" to "Items you skip or buy after cooling will appear here."
+                        ImpulseHistoryFilter.SKIPPED -> "No skipped items yet" to "Items you skip after cooling will appear here."
+                        ImpulseHistoryFilter.BOUGHT -> "No bought items yet" to "Items you buy after cooling will appear here."
+                    }
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
@@ -100,12 +166,12 @@ fun ImpulseHistorySheet(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "No cooling history yet",
+                                text = emptyTitle,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Items you skip or buy after cooling will appear here.",
+                                text = emptySubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
