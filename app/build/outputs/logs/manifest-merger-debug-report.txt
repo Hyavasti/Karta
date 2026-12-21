@@ -1,9 +1,9 @@
 -- Merging decision tree log ---
 manifest
-ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:2:1-25:12
-INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:2:1-25:12
-INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:2:1-25:12
-INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:2:1-25:12
+ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:2:1-34:12
+INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:2:1-34:12
+INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:2:1-34:12
+INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:2:1-34:12
 MERGED from [androidx.biometric:biometric:1.1.0] C:\Users\jrsal\.gradle\caches\8.10.2\transforms\4c229ba6c739eb7de9119b1aef9f609e\transformed\biometric-1.1.0\AndroidManifest.xml:17:1-29:12
 MERGED from [androidx.work:work-runtime-ktx:2.10.0] C:\Users\jrsal\.gradle\caches\8.10.2\transforms\e429065591abcc6ec87b47d01c1e1d1c\transformed\work-runtime-ktx-2.10.0\AndroidManifest.xml:17:1-22:12
 MERGED from [androidx.work:work-runtime:2.10.0] C:\Users\jrsal\.gradle\caches\8.10.2\transforms\a51b6974f9054c4604f9e47abdcf9561\transformed\work-runtime-2.10.0\AndroidManifest.xml:17:1-145:12
@@ -98,8 +98,8 @@ ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:5:5-77
 	android:name
 		ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:5:22-74
 application
-ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:7:5-23:19
-INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:7:5-23:19
+ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:7:5-32:19
+INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:7:5-32:19
 MERGED from [androidx.work:work-runtime:2.10.0] C:\Users\jrsal\.gradle\caches\8.10.2\transforms\a51b6974f9054c4604f9e47abdcf9561\transformed\work-runtime-2.10.0\AndroidManifest.xml:28:5-143:19
 MERGED from [androidx.work:work-runtime:2.10.0] C:\Users\jrsal\.gradle\caches\8.10.2\transforms\a51b6974f9054c4604f9e47abdcf9561\transformed\work-runtime-2.10.0\AndroidManifest.xml:28:5-143:19
 MERGED from [androidx.emoji2:emoji2:1.3.0] C:\Users\jrsal\.gradle\caches\8.10.2\transforms\b2fa4c5bd9e4f95ae9c7369f73efb68c\transformed\emoji2-1.3.0\AndroidManifest.xml:23:5-33:19
@@ -152,6 +152,20 @@ category#android.intent.category.LAUNCHER
 ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:20:17-77
 	android:name
 		ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:20:27-74
+service#com.karta.budget.data.notification.TransactionNotificationListener
+ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:24:9-31:19
+	android:exported
+		ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:26:13-36
+	android:permission
+		ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:27:13-87
+	android:name
+		ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:25:13-78
+intent-filter#action:name:android.service.notification.NotificationListenerService
+ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:28:13-30:29
+action#android.service.notification.NotificationListenerService
+ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:29:17-99
+	android:name
+		ADDED from S:\Projects\Karta\app\src\main\AndroidManifest.xml:29:25-96
 uses-sdk
 INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from S:\Projects\Karta\app\src\main\AndroidManifest.xml

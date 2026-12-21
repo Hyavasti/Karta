@@ -98,6 +98,7 @@ class SettingsViewModel(
                 profileSavedMessage = profileUi.savedMsg,
                 biometricEnabled = prefs.biometricEnabled,
                 isBiometricSupported = isBiometricSupported,
+                smartCaptureEnabled = prefs.smartCaptureEnabled,
                 lastSyncedTimestamp = prefs.lastSyncedTimestamp,
                 hasPendingSync = prefs.hasPendingSync,
                 showSignOutConfirmDialog = signOutUi.showSignOutDialog,
@@ -139,6 +140,12 @@ class SettingsViewModel(
     fun setBiometricEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setBiometricEnabled(enabled)
+        }
+    }
+
+    fun setSmartCaptureEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setSmartCaptureEnabled(enabled)
         }
     }
 

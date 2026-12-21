@@ -13,6 +13,7 @@ data class SettingsState(
     val profileSavedMessage: String? = null,
     val biometricEnabled: Boolean = true,
     val isBiometricSupported: Boolean = false,
+    val smartCaptureEnabled: Boolean = false,
     val lastSyncedTimestamp: Long? = null,
     val hasPendingSync: Boolean = false,
     val showSignOutConfirmDialog: Boolean = false,

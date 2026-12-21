@@ -1,5 +1,6 @@
 package com.karta.budget
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -37,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.karta.budget.data.auth.BiometricAuthHelper
 import com.karta.budget.data.local.AppDatabase
+import com.karta.budget.data.notification.PendingNotificationDraft
+import com.karta.budget.data.notification.TransactionNotificationListener
 import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
@@ -57,8 +60,11 @@ import com.karta.budget.ui.settings.UserPreferencesRepository
 import com.karta.budget.ui.theme.KartaTheme
 
 class MainActivity : FragmentActivity() {
+    private val pendingNotificationDraftState = mutableStateOf<PendingNotificationDraft?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingNotificationDraftState.value = extractNotificationDraft(intent)
 
         ReminderScheduler.ensureDailyReminderSchedule(applicationContext)
         CloudSyncWorker.ensurePeriodicSyncSchedule(applicationContext)
@@ -233,12 +239,36 @@ class MainActivity : FragmentActivity() {
                             preferencesRepository = preferencesRepository,
                             cloudSyncRepository = cloudSyncRepository,
                             authRepository = authRepository,
-                            username = prefs.effectiveDisplayName
+                            username = prefs.effectiveDisplayName,
+                            pendingNotificationDraft = pendingNotificationDraftState.value,
+                            onConsumeNotificationDraft = { pendingNotificationDraftState.value = null }
                         )
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractNotificationDraft(intent)?.let { draft ->
+            pendingNotificationDraftState.value = draft
+        }
+    }
+
+    private fun extractNotificationDraft(intent: Intent?): PendingNotificationDraft? {
+        if (intent == null) return null
+        if (!intent.hasExtra(TransactionNotificationListener.EXTRA_DRAFT_AMOUNT)) return null
+        val amount = intent.getDoubleExtra(TransactionNotificationListener.EXTRA_DRAFT_AMOUNT, -1.0)
+        if (amount < 1.0) return null
+        val note = intent.getStringExtra(TransactionNotificationListener.EXTRA_DRAFT_NOTE)
+        val provider = intent.getStringExtra(TransactionNotificationListener.EXTRA_DRAFT_PROVIDER) ?: return null
+        return PendingNotificationDraft(
+            amount = amount,
+            note = note,
+            provider = provider
+        )
     }
 }
 

@@ -57,6 +57,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.karta.budget.data.auth.BiometricAuthHelper
 import com.karta.budget.data.local.entity.WishlistEntity
+import com.karta.budget.data.notification.PendingNotificationDraft
 import com.karta.budget.data.repository.AuthRepository
 import com.karta.budget.data.repository.CardRepository
 import com.karta.budget.data.repository.CashRepository
@@ -120,6 +121,8 @@ fun KartaNavHost(
     cloudSyncRepository: CloudSyncRepository,
     authRepository: AuthRepository,
     username: String,
+    pendingNotificationDraft: PendingNotificationDraft? = null,
+    onConsumeNotificationDraft: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
@@ -128,6 +131,15 @@ fun KartaNavHost(
 
     var showAddExpenseSheet by remember { mutableStateOf(false) }
     var pendingWishlistBuy by remember { mutableStateOf<WishlistEntity?>(null) }
+    var activeNotificationDraft by remember { mutableStateOf<PendingNotificationDraft?>(null) }
+
+    LaunchedEffect(pendingNotificationDraft) {
+        if (pendingNotificationDraft != null) {
+            activeNotificationDraft = pendingNotificationDraft
+            showAddExpenseSheet = true
+            onConsumeNotificationDraft()
+        }
+    }
     var showAddCashSheet by remember { mutableStateOf(false) }
     var showAddEWalletSheet by remember { mutableStateOf(false) }
     var showAddSubscriptionSheet by remember { mutableStateOf(false) }
@@ -451,6 +463,7 @@ fun KartaNavHost(
                             onAccentColorSelected = settingsViewModel::setAccentColor,
                             onCurrencySelected = settingsViewModel::setCurrency,
                             onBudgetCycleSelected = settingsViewModel::setBudgetCycle,
+                            onSmartCaptureToggle = settingsViewModel::setSmartCaptureEnabled,
                             onStartEditProfile = settingsViewModel::startEditingProfile,
                             onCancelEditProfile = settingsViewModel::cancelEditingProfile,
                             onUsernameChange = settingsViewModel::onUsernameDraftChange,
@@ -488,6 +501,16 @@ fun KartaNavHost(
                     price = item.price
                 )
                 pendingWishlistBuy = null
+            }
+        }
+        LaunchedEffect(activeNotificationDraft) {
+            activeNotificationDraft?.let { draft ->
+                addExpenseViewModel.prefillFromNotification(
+                    amount = draft.amount,
+                    note = draft.note,
+                    provider = draft.provider
+                )
+                activeNotificationDraft = null
             }
         }
         AddExpenseBottomSheet(

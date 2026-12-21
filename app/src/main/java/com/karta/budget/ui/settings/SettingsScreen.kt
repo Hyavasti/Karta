@@ -79,6 +79,7 @@ fun SettingsScreen(
     onAccentColorSelected: (AppAccentColor) -> Unit,
     onCurrencySelected: (AppCurrency) -> Unit,
     onBudgetCycleSelected: (BudgetCycleType, Int?) -> Unit,
+    onSmartCaptureToggle: (Boolean) -> Unit,
     onStartEditProfile: () -> Unit,
     onCancelEditProfile: () -> Unit,
     onUsernameChange: (String) -> Unit,
@@ -160,6 +161,10 @@ fun SettingsScreen(
                         customDay = state.customPaydayDay,
                         onBudgetCycleSelected = onBudgetCycleSelected
                     )
+                    SmartCaptureSettingsCard(
+                        enabled = state.smartCaptureEnabled,
+                        onToggle = onSmartCaptureToggle
+                    )
                     AppearanceSectionCard(
                         state = state,
                         onThemeModeSelected = onThemeModeSelected,
@@ -199,6 +204,12 @@ fun SettingsScreen(
                         selectedCycle = state.budgetCycleType,
                         customDay = state.customPaydayDay,
                         onBudgetCycleSelected = onBudgetCycleSelected
+                    )
+                }
+                item(key = "settings_smart_capture") {
+                    SmartCaptureSettingsCard(
+                        enabled = state.smartCaptureEnabled,
+                        onToggle = onSmartCaptureToggle
                     )
                 }
                 item(key = "settings_appearance") {

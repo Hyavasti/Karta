@@ -35,6 +35,7 @@ class AddExpenseViewModel(
 
     private val _state = MutableStateFlow(AddExpenseState())
     val state: StateFlow<AddExpenseState> = _state.asStateFlow()
+    private var pendingProviderToMatch: String? = null
 
     init {
         viewModelScope.launch {
@@ -54,7 +55,28 @@ class AddExpenseViewModel(
         }
         viewModelScope.launch {
             eWalletRepository.observeAllEWalletsWithSpend().collect { wallets ->
-                _state.update { it.copy(availableEWallets = wallets) }
+                _state.update { current ->
+                    val providerToMatch = pendingProviderToMatch
+                    if (providerToMatch != null && current.selectedEWalletId == null) {
+                        val matched = wallets.firstOrNull {
+                            it.eWallet.provider.equals(providerToMatch, ignoreCase = true)
+                        }
+                        pendingProviderToMatch = null
+                        if (matched != null) {
+                            current.copy(
+                                availableEWallets = wallets,
+                                selectedPaymentType = PaymentMethodType.EWALLET,
+                                selectedEWalletId = matched.eWallet.id,
+                                selectedCardId = null,
+                                paymentMethodError = null
+                            )
+                        } else {
+                            current.copy(availableEWallets = wallets)
+                        }
+                    } else {
+                        current.copy(availableEWallets = wallets)
+                    }
+                }
             }
         }
     }
@@ -223,6 +245,38 @@ class AddExpenseViewModel(
                 amountInput = whole,
                 amountError = null,
                 titleError = null
+            )
+        }
+    }
+
+    fun prefillFromNotification(amount: Double, note: String?, provider: String) {
+        val whole = kotlin.math.round(amount).toLong().coerceAtLeast(1L).toString()
+        val sanitizedAmount = InputSanitizers.sanitizeWholeAmount(whole)
+        val sanitizedTitle = InputSanitizers.sanitizeExpenseTitle(note.orEmpty())
+        _state.update { current ->
+            val matchedWallet = current.availableEWallets.firstOrNull {
+                it.eWallet.provider.equals(provider, ignoreCase = true)
+            }
+            if (current.availableEWallets.isEmpty()) {
+                pendingProviderToMatch = provider
+            } else {
+                pendingProviderToMatch = null
+            }
+            current.copy(
+                step = AddExpenseStep.DETAILS,
+                amountInput = sanitizedAmount,
+                titleInput = sanitizedTitle,
+                selectedPaymentType = if (matchedWallet != null) {
+                    PaymentMethodType.EWALLET
+                } else {
+                    PaymentMethodType.CASH
+                },
+                selectedEWalletId = matchedWallet?.eWallet?.id,
+                selectedCardId = null,
+                amountError = null,
+                titleError = null,
+                paymentMethodError = null,
+                saveError = null
             )
         }
     }

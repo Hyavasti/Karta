@@ -23,6 +23,7 @@ data class UserPreferences(
     val currency: AppCurrency = AppCurrency.PHP,
     val budgetCycleType: BudgetCycleType = BudgetCycleType.END_OF_MONTH,
     val customPaydayDay: Int? = null,
+    val smartCaptureEnabled: Boolean = false,
     val username: String = "",
     val displayName: String = "",
     val rememberedUsername: String = "",
@@ -77,6 +78,7 @@ class UserPreferencesRepository(
             currency = currency,
             budgetCycleType = budgetCycleType,
             customPaydayDay = customPaydayDay,
+            smartCaptureEnabled = prefs[KEY_SMART_CAPTURE_ENABLED] ?: false,
             username = prefs[KEY_USERNAME].orEmpty(),
             displayName = prefs[KEY_DISPLAY_NAME].orEmpty(),
             rememberedUsername = prefs[KEY_REMEMBERED_USERNAME].orEmpty(),
@@ -129,6 +131,12 @@ class UserPreferencesRepository(
     suspend fun setBiometricEnabled(enabled: Boolean) {
         context.kartaPreferencesStore.edit { prefs ->
             prefs[KEY_BIOMETRIC_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setSmartCaptureEnabled(enabled: Boolean) {
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs[KEY_SMART_CAPTURE_ENABLED] = enabled
         }
     }
 
@@ -203,6 +211,7 @@ class UserPreferencesRepository(
         val KEY_REMEMBERED_USERNAME = stringPreferencesKey("remembered_username")
         val KEY_REMEMBER_ME = booleanPreferencesKey("remember_me")
         val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
+        val KEY_SMART_CAPTURE_ENABLED = booleanPreferencesKey("smart_capture_enabled")
         val KEY_NEON_SYNC_ID = stringPreferencesKey("neon_sync_id")
         val KEY_SESSION_TOKEN = stringPreferencesKey("session_token")
         val KEY_LAST_SYNCED_TIMESTAMP = longPreferencesKey("last_synced_timestamp")
