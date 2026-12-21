@@ -71,6 +71,7 @@ fun OverviewScreen(
     onAddCoolingItem: (String, Double, String) -> Unit,
     onSkipWishlistItem: (WishlistEntity) -> Unit,
     onBuyWishlistItem: (WishlistEntity) -> Unit,
+    onRestoreWishlistItem: (WishlistEntity) -> Unit,
     onMarkSplitPaid: (SplitEntity, String, String?) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
@@ -398,6 +399,7 @@ fun OverviewScreen(
                 showWishlistSheet = false
             },
             onSkipIt = onSkipWishlistItem,
+            onRestoreSkippedItem = onRestoreWishlistItem,
             onDismiss = { showWishlistSheet = false }
         )
     }

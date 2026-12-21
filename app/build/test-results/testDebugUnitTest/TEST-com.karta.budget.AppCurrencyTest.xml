@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.karta.budget.AppCurrencyTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-21T01:18:54" hostname="JRSALUDO" time="0.059">
+<testsuite name="com.karta.budget.AppCurrencyTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-21T01:28:12" hostname="JRSALUDO" time="0.05">
   <properties/>
-  <testcase name="us dollar formats with dollar symbol and two decimal places" classname="com.karta.budget.AppCurrencyTest" time="0.015"/>
-  <testcase name="japanese yen formats with yen symbol and zero decimal places" classname="com.karta.budget.AppCurrencyTest" time="0.007"/>
-  <testcase name="every supported currency formats with its configured symbol" classname="com.karta.budget.AppCurrencyTest" time="0.036"/>
-  <testcase name="philippine peso formats with peso symbol and two decimal places" classname="com.karta.budget.AppCurrencyTest" time="0.001"/>
+  <testcase name="us dollar formats with dollar symbol and two decimal places" classname="com.karta.budget.AppCurrencyTest" time="0.013"/>
+  <testcase name="japanese yen formats with yen symbol and zero decimal places" classname="com.karta.budget.AppCurrencyTest" time="0.006"/>
+  <testcase name="every supported currency formats with its configured symbol" classname="com.karta.budget.AppCurrencyTest" time="0.03"/>
+  <testcase name="philippine peso formats with peso symbol and two decimal places" classname="com.karta.budget.AppCurrencyTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

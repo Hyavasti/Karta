@@ -75,6 +75,26 @@ class WishlistRepository(
         markBought(existing)
     }
 
+    suspend fun restoreToCooling(item: WishlistEntity) {
+        val now = System.currentTimeMillis()
+        val restored = item.copy(
+            status = WishlistEntity.STATUS_COOLING,
+            unlockAt = now + WishlistEntity.COOLING_DURATION_MILLIS,
+            updatedAt = now
+        )
+        wishlistDao.upsert(restored)
+        runCatching {
+            ReminderScheduler.scheduleImpulseReminder(
+                context = context,
+                itemId = restored.id,
+                itemName = restored.itemName,
+                price = restored.price,
+                delayMillis = WishlistEntity.COOLING_DURATION_MILLIS
+            )
+        }
+        runCatching { onLocalMutation() }
+    }
+
     suspend fun deleteItem(itemId: String) {
         wishlistDao.softDeleteById(itemId, System.currentTimeMillis())
         runCatching { onLocalMutation() }

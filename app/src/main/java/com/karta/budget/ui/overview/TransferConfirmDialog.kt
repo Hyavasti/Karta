@@ -136,7 +136,8 @@ fun TransferConfirmDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = onEdit,
@@ -144,9 +145,14 @@ fun TransferConfirmDialog(
                         border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 46.dp)
+                            .height(48.dp)
                     ) {
-                        Text("Edit", color = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            text = "Edit",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                     Button(
                         onClick = onConfirmTransfer,
@@ -157,9 +163,13 @@ fun TransferConfirmDialog(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 46.dp)
+                            .height(48.dp)
                     ) {
-                        Text("Confirm Transfer")
+                        Text(
+                            text = "Confirm",
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }

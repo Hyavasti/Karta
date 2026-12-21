@@ -344,6 +344,7 @@ fun KartaNavHost(
                                 pendingWishlistBuy = item
                                 showAddExpenseSheet = true
                             },
+                            onRestoreWishlistItem = viewModel::restoreWishlistItem,
                             onMarkSplitPaid = viewModel::markSplitPaid,
                             onRetry = viewModel::retry
                         )

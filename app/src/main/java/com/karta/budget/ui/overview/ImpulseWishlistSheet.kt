@@ -8,13 +8,18 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -55,6 +60,7 @@ fun ImpulseWishlistSheet(
     onAddCoolingItem: (itemName: String, price: Double, category: String) -> Unit,
     onBuyNow: (WishlistEntity) -> Unit,
     onSkipIt: (WishlistEntity) -> Unit,
+    onRestoreSkippedItem: (WishlistEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
     val currency = LocalAppCurrency.current
@@ -66,6 +72,7 @@ fun ImpulseWishlistSheet(
     var itemNameError by remember { mutableStateOf<String?>(null) }
     var priceError by remember { mutableStateOf<String?>(null) }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var showHistorySheet by remember { mutableStateOf(false) }
 
     val isDirty = itemNameInput.isNotBlank() || priceInput.isNotBlank()
     val coolingItems = items.filter { it.status == WishlistEntity.STATUS_COOLING }
@@ -98,11 +105,27 @@ fun ImpulseWishlistSheet(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "24h Impulse Cooling",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "24h Impulse Cooling",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    IconButton(
+                        onClick = { showHistorySheet = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.History,
+                            contentDescription = "Cooling History",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -341,6 +364,14 @@ fun ImpulseWishlistSheet(
                 showDiscardDialog = false
                 onDismiss()
             }
+        )
+    }
+
+    if (showHistorySheet) {
+        ImpulseHistorySheet(
+            items = items,
+            onRestoreSkippedItem = onRestoreSkippedItem,
+            onDismiss = { showHistorySheet = false }
         )
     }
 }

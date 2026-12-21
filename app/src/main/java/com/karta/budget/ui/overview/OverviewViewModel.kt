@@ -271,6 +271,12 @@ class OverviewViewModel(
         }
     }
 
+    fun restoreWishlistItem(item: WishlistEntity) {
+        viewModelScope.launch {
+            wishlistRepository.restoreToCooling(item)
+        }
+    }
+
     fun markSplitPaid(split: SplitEntity, paidToType: String, paidToId: String?) {
         viewModelScope.launch {
             splitRepository.markSplitPaid(split, paidToType, paidToId)
