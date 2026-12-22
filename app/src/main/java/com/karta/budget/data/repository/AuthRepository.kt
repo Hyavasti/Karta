@@ -78,7 +78,7 @@ class AuthRepository(
 
         CloudSyncWorker.ensurePeriodicSyncSchedule(context)
         ReminderScheduler.ensureDailyReminderSchedule(context)
-        cloudSyncRepository.triggerBackgroundPull()
+        cloudSyncRepository.triggerBackgroundPull(isInitialSync = true)
 
         authResponse
     }

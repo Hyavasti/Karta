@@ -56,6 +56,9 @@ async function initSchema(): Promise<void> {
       card_type TEXT NOT NULL DEFAULT 'CREDIT',
       cut_off_day INTEGER NULL,
       due_day INTEGER NULL,
+      custom_color_start_hex TEXT NULL,
+      custom_color_end_hex TEXT NULL,
+      use_custom_color BOOLEAN NOT NULL DEFAULT FALSE,
       updated_at BIGINT NOT NULL DEFAULT 0,
       is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
       PRIMARY KEY (account_id, local_id)
@@ -69,6 +72,9 @@ async function initSchema(): Promise<void> {
       provider TEXT NOT NULL,
       label TEXT NULL,
       balance DOUBLE PRECISION NOT NULL,
+      custom_color_start_hex TEXT NULL,
+      custom_color_end_hex TEXT NULL,
+      use_custom_color BOOLEAN NOT NULL DEFAULT FALSE,
       created_at BIGINT NOT NULL DEFAULT 0,
       updated_at BIGINT NOT NULL DEFAULT 0,
       is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -220,6 +226,12 @@ async function initSchema(): Promise<void> {
   }
 
   await sql`ALTER TABLE karta_cards ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE`;
+  await sql`ALTER TABLE karta_cards ADD COLUMN IF NOT EXISTS custom_color_start_hex TEXT NULL`;
+  await sql`ALTER TABLE karta_cards ADD COLUMN IF NOT EXISTS custom_color_end_hex TEXT NULL`;
+  await sql`ALTER TABLE karta_cards ADD COLUMN IF NOT EXISTS use_custom_color BOOLEAN NOT NULL DEFAULT FALSE`;
+  await sql`ALTER TABLE karta_ewallets ADD COLUMN IF NOT EXISTS custom_color_start_hex TEXT NULL`;
+  await sql`ALTER TABLE karta_ewallets ADD COLUMN IF NOT EXISTS custom_color_end_hex TEXT NULL`;
+  await sql`ALTER TABLE karta_ewallets ADD COLUMN IF NOT EXISTS use_custom_color BOOLEAN NOT NULL DEFAULT FALSE`;
   await sql`ALTER TABLE karta_expenses ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE`;
   await sql`ALTER TABLE karta_cash_entries ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE`;
   await sql`ALTER TABLE karta_subscriptions ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE`;

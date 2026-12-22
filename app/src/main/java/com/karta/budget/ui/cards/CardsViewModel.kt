@@ -36,7 +36,10 @@ class CardsViewModel(
         expirationDate: String,
         cardType: String = CardEntity.TYPE_CREDIT,
         cutOffDay: Int? = null,
-        dueDay: Int? = null
+        dueDay: Int? = null,
+        customColorStartHex: String? = null,
+        customColorEndHex: String? = null,
+        useCustomColor: Boolean = false
     ) {
         viewModelScope.launch {
             cardRepository.saveCard(
@@ -48,8 +51,27 @@ class CardsViewModel(
                     expirationDate = expirationDate,
                     cardType = cardType,
                     cutOffDay = if (cardType == CardEntity.TYPE_CREDIT) cutOffDay else null,
-                    dueDay = if (cardType == CardEntity.TYPE_CREDIT) dueDay else null
+                    dueDay = if (cardType == CardEntity.TYPE_CREDIT) dueDay else null,
+                    customColorStartHex = customColorStartHex,
+                    customColorEndHex = customColorEndHex,
+                    useCustomColor = useCustomColor
                 )
+            )
+        }
+    }
+
+    fun updateCardColor(
+        summary: CardSummary,
+        customColorStartHex: String?,
+        customColorEndHex: String?,
+        useCustomColor: Boolean
+    ) {
+        viewModelScope.launch {
+            cardRepository.updateCardColor(
+                card = summary.card,
+                customColorStartHex = customColorStartHex,
+                customColorEndHex = customColorEndHex,
+                useCustomColor = useCustomColor
             )
         }
     }
@@ -57,6 +79,41 @@ class CardsViewModel(
     fun updateDebitCardBalance(summary: CardSummary, newBalance: Double) {
         viewModelScope.launch {
             cardRepository.updateDebitDisplayedBalance(summary, newBalance)
+        }
+    }
+
+    fun updateCardDetails(
+        summary: CardSummary,
+        cardName: String,
+        lastFourDigits: String,
+        expirationDate: String,
+        newLimitOrBalance: Double,
+        cutOffDay: Int?,
+        dueDay: Int?,
+        customColorStartHex: String?,
+        customColorEndHex: String?,
+        useCustomColor: Boolean
+    ) {
+        viewModelScope.launch {
+            val isDebit = summary.card.isDebit
+            val resolvedLimit = if (isDebit) {
+                newLimitOrBalance + summary.totalSpent
+            } else {
+                newLimitOrBalance
+            }
+            cardRepository.saveCard(
+                summary.card.copy(
+                    cardName = cardName.trim(),
+                    lastFourDigits = lastFourDigits.trim(),
+                    expirationDate = expirationDate.trim(),
+                    spendingLimit = resolvedLimit,
+                    cutOffDay = if (isDebit) null else cutOffDay,
+                    dueDay = if (isDebit) null else dueDay,
+                    customColorStartHex = customColorStartHex,
+                    customColorEndHex = customColorEndHex,
+                    useCustomColor = useCustomColor
+                )
+            )
         }
     }
 

@@ -175,25 +175,6 @@ fun AddExpenseStepOne(
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Button(
-            onClick = onNextClick,
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-        ) {
-            Text(
-                text = "Next",
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
     }
 
     if (showDatePicker) {

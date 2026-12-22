@@ -19,21 +19,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,17 +51,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.karta.budget.data.local.entity.CashEntryEntity
+import com.karta.budget.ui.components.DiscardChangesDialog
+import com.karta.budget.ui.components.EditableDetailRow
 import com.karta.budget.ui.components.ExpenseListItem
 import com.karta.budget.ui.components.ListCardSkeleton
+import com.karta.budget.ui.components.skeleton.WalletsSkeleton
 import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import com.karta.budget.ui.theme.KartaSuccess
+import com.karta.budget.ui.wallets.CardColorPickerSheet
+import com.karta.budget.ui.wallets.KartaWalletCard
+import com.karta.budget.ui.wallets.WalletCardThemes
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -72,13 +88,48 @@ private enum class CashFilter(val label: String) {
 @Composable
 fun CashScreen(
     uiState: CashUiState,
+    cashCardLabel: String = "Cash on Hand",
+    cashColorStartHex: String? = null,
+    cashColorEndHex: String? = null,
+    cashUseCustomColor: Boolean = false,
+    onUpdateCashCard: (String, String?, String?, Boolean) -> Unit = { _, _, _, _ -> },
     onOpenAddCash: () -> Unit,
     onDeleteCashEntry: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val currency = LocalAppCurrency.current
     var entryPendingDelete by remember { mutableStateOf<CashEntryEntity?>(null) }
     var selectedTimelineItem by remember { mutableStateOf<CashTimelineItem?>(null) }
+    var isEditingCard by remember { mutableStateOf(false) }
+    var editLabel by remember(cashCardLabel, isEditingCard) { mutableStateOf(cashCardLabel) }
+    var editStartHex by remember(cashColorStartHex, isEditingCard) { mutableStateOf(cashColorStartHex) }
+    var editEndHex by remember(cashColorEndHex, isEditingCard) { mutableStateOf(cashColorEndHex) }
+    var editUseCustom by remember(cashUseCustomColor, isEditingCard) { mutableStateOf(cashUseCustomColor) }
+    var showColorPicker by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf(CashFilter.ALL) }
+
+    val isCashEditDirty = isEditingCard && (
+        editLabel.trim() != cashCardLabel ||
+            editStartHex != cashColorStartHex ||
+            editEndHex != cashColorEndHex ||
+            editUseCustom != cashUseCustomColor
+        )
+
+    fun cancelCashEdit() {
+        if (isCashEditDirty) {
+            showDiscardDialog = true
+        } else {
+            isEditingCard = false
+        }
+    }
+    val portraitListState = rememberLazyListState()
+    val landListState = rememberLazyListState()
+
+    LaunchedEffect(selectedFilter) {
+        portraitListState.scrollToItem(0)
+        landListState.scrollToItem(0)
+    }
     val filteredItems = remember(uiState.timelineItems, selectedFilter) {
         when (selectedFilter) {
             CashFilter.ALL -> uiState.timelineItems
@@ -100,10 +151,45 @@ fun CashScreen(
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Column(
-                    modifier = Modifier.weight(0.45f),
+                    modifier = Modifier
+                        .weight(0.45f)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CashHeader()
+                    KartaWalletCard(
+                        title = if (isEditingCard) editLabel.ifBlank { "Cash on Hand" } else cashCardLabel,
+                        balanceText = currency.format(uiState.availableBalance),
+                        typeBadge = "CASH",
+                        theme = WalletCardThemes.forCash(
+                            customColorStartHex = if (isEditingCard) editStartHex else cashColorStartHex,
+                            customColorEndHex = if (isEditingCard) editEndHex else cashColorEndHex,
+                            useCustomColor = if (isEditingCard) editUseCustom else cashUseCustomColor
+                        ),
+                        hideBalance = false,
+                        subtitleLeft = if (isEditingCard) "Tap to customize color" else "Tap to edit card",
+                        onClick = {
+                            if (isEditingCard) showColorPicker = true else isEditingCard = true
+                        }
+                    )
+                    if (isEditingCard) {
+                        CashCardInlineEditor(
+                            label = editLabel,
+                            onLabelChange = { editLabel = it.take(30) },
+                            useCustomColor = editUseCustom,
+                            onCustomizeColor = { showColorPicker = true },
+                            onCancel = ::cancelCashEdit,
+                            onSave = {
+                                onUpdateCashCard(
+                                    editLabel.trim().ifBlank { "Cash on Hand" },
+                                    editStartHex,
+                                    editEndHex,
+                                    editUseCustom
+                                )
+                                isEditingCard = false
+                            }
+                        )
+                    }
                     CashSummaryCard(
                         availableBalance = uiState.availableBalance,
                         totalCashAdded = uiState.totalCashAdded,
@@ -116,6 +202,7 @@ fun CashScreen(
                 }
 
                 LazyColumn(
+                    state = landListState,
                     modifier = Modifier
                         .weight(0.55f)
                         .fillMaxSize(),
@@ -157,8 +244,9 @@ fun CashScreen(
             }
         } else {
             LazyColumn(
+                state = portraitListState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 88.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item(key = "cash_header") {
@@ -166,11 +254,46 @@ fun CashScreen(
                 }
 
                 item(key = "cash_summary") {
-                    CashSummaryCard(
-                        availableBalance = uiState.availableBalance,
-                        totalCashAdded = uiState.totalCashAdded,
-                        totalCashSpent = uiState.totalCashSpent
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        KartaWalletCard(
+                            title = if (isEditingCard) editLabel.ifBlank { "Cash on Hand" } else cashCardLabel,
+                            balanceText = currency.format(uiState.availableBalance),
+                            typeBadge = "CASH",
+                            theme = WalletCardThemes.forCash(
+                                customColorStartHex = if (isEditingCard) editStartHex else cashColorStartHex,
+                                customColorEndHex = if (isEditingCard) editEndHex else cashColorEndHex,
+                                useCustomColor = if (isEditingCard) editUseCustom else cashUseCustomColor
+                            ),
+                            hideBalance = false,
+                            subtitleLeft = if (isEditingCard) "Tap to customize color" else "Tap to edit card",
+                            onClick = {
+                                if (isEditingCard) showColorPicker = true else isEditingCard = true
+                            }
+                        )
+                        if (isEditingCard) {
+                            CashCardInlineEditor(
+                                label = editLabel,
+                                onLabelChange = { editLabel = it.take(30) },
+                                useCustomColor = editUseCustom,
+                                onCustomizeColor = { showColorPicker = true },
+                                onCancel = ::cancelCashEdit,
+                                onSave = {
+                                    onUpdateCashCard(
+                                        editLabel.trim().ifBlank { "Cash on Hand" },
+                                        editStartHex,
+                                        editEndHex,
+                                        editUseCustom
+                                    )
+                                    isEditingCard = false
+                                }
+                            )
+                        }
+                        CashSummaryCard(
+                            availableBalance = uiState.availableBalance,
+                            totalCashAdded = uiState.totalCashAdded,
+                            totalCashSpent = uiState.totalCashSpent
+                        )
+                    }
                 }
 
                 item(key = "cash_filters") {
@@ -182,7 +305,7 @@ fun CashScreen(
 
                 if (uiState.isLoading) {
                     item(key = "cash_loading") {
-                        ListCardSkeleton(count = 4)
+                        WalletsSkeleton(itemCount = 3)
                     }
                 } else if (filteredItems.isEmpty()) {
                     item(key = "cash_empty") {
@@ -213,6 +336,36 @@ fun CashScreen(
                 }
             }
         }
+    }
+
+    if (showColorPicker) {
+        CardColorPickerSheet(
+            cardTitle = editLabel.ifBlank { "Cash on Hand" },
+            cardBadge = "CASH",
+            presetTheme = WalletCardThemes.forCash(),
+            initialStartHex = editStartHex,
+            initialEndHex = editEndHex,
+            initialUseCustom = editUseCustom,
+            onDismiss = { showColorPicker = false },
+            onSave = { startHex, endHex, useCustom ->
+                editStartHex = startHex
+                editEndHex = endHex
+                editUseCustom = useCustom
+                if (!isEditingCard) {
+                    onUpdateCashCard(cashCardLabel, startHex, endHex, useCustom)
+                }
+            }
+        )
+    }
+
+    if (showDiscardDialog) {
+        DiscardChangesDialog(
+            onKeepEditing = { showDiscardDialog = false },
+            onDiscard = {
+                showDiscardDialog = false
+                isEditingCard = false
+            }
+        )
     }
 
     selectedTimelineItem?.let { detailItem ->
@@ -385,35 +538,51 @@ private fun CashEntryListItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(KartaSuccess.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = null,
+                    contentDescription = "Cash In",
                     tint = KartaSuccess,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = sourceLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = sourceLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = formattedAmount,
+                        style = KartaNumericTextStyles.rowAmount.copy(
+                            fontSize = if (formattedAmount.length > 13) 13.sp else 15.sp
+                        ),
+                        color = KartaSuccess,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "Cash In",
                     style = MaterialTheme.typography.bodyMedium,
@@ -428,27 +597,6 @@ private fun CashEntryListItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                     maxLines = 1,
                     softWrap = false
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Text(
-                text = formattedAmount,
-                style = KartaNumericTextStyles.rowAmount,
-                color = KartaSuccess,
-                maxLines = 1,
-                softWrap = false
-            )
-
-            IconButton(
-                onClick = onDeleteClick,
-                modifier = Modifier.defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.DeleteOutline,
-                    contentDescription = "Delete $sourceLabel",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -553,6 +701,80 @@ private fun CashEmptyState(
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text("Add Cash")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CashCardInlineEditor(
+    label: String,
+    onLabelChange: (String) -> Unit,
+    useCustomColor: Boolean,
+    onCustomizeColor: () -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            EditableDetailRow(
+                label = "Card Label",
+                value = label,
+                onValueChange = onLabelChange,
+                placeholder = "Cash on Hand",
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Done
+                )
+            )
+
+            OutlinedButton(
+                onClick = onCustomizeColor,
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 44.dp)
+            ) {
+                Text(if (useCustomColor) "Customize Color (Custom)" else "Customize Color")
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TextButton(
+                    onClick = onCancel,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 46.dp)
+                ) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                Button(
+                    onClick = onSave,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 46.dp)
+                ) {
+                    Text("Save")
                 }
             }
         }

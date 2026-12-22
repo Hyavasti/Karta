@@ -15,6 +15,9 @@ interface WishlistDao {
     @Query("UPDATE wishlist SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :itemId")
     suspend fun softDeleteById(itemId: String, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE wishlist SET status = 'SKIPPED', updatedAt = :updatedAt WHERE id = :itemId AND isDeleted = 0 AND status = 'COOLING'")
+    suspend fun markSkippedIfCooling(itemId: String, updatedAt: Long = System.currentTimeMillis()): Int
+
     @Query("DELETE FROM wishlist")
     suspend fun deleteAll()
 

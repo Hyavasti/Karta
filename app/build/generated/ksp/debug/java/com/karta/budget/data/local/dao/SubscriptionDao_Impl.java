@@ -642,6 +642,99 @@ public final class SubscriptionDao_Impl implements SubscriptionDao {
   }
 
   @Override
+  public Flow<List<SubscriptionEntity>> observeSubscriptionsForEWallet(final String eWalletId) {
+    final String _sql = "\n"
+            + "        SELECT * FROM subscriptions\n"
+            + "        WHERE isDeleted = 0 AND eWalletId = ?\n"
+            + "        ORDER BY nextBillingTimestamp ASC\n"
+            + "        ";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
+    int _argIndex = 1;
+    _statement.bindString(_argIndex, eWalletId);
+    return CoroutinesRoom.createFlow(__db, false, new String[] {"subscriptions"}, new Callable<List<SubscriptionEntity>>() {
+      @Override
+      @NonNull
+      public List<SubscriptionEntity> call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfServiceName = CursorUtil.getColumnIndexOrThrow(_cursor, "serviceName");
+          final int _cursorIndexOfAmount = CursorUtil.getColumnIndexOrThrow(_cursor, "amount");
+          final int _cursorIndexOfBillingCycle = CursorUtil.getColumnIndexOrThrow(_cursor, "billingCycle");
+          final int _cursorIndexOfNextBillingTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "nextBillingTimestamp");
+          final int _cursorIndexOfReminderDaysBefore = CursorUtil.getColumnIndexOrThrow(_cursor, "reminderDaysBefore");
+          final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
+          final int _cursorIndexOfCustomIntervalDays = CursorUtil.getColumnIndexOrThrow(_cursor, "customIntervalDays");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final List<SubscriptionEntity> _result = new ArrayList<SubscriptionEntity>(_cursor.getCount());
+          while (_cursor.moveToNext()) {
+            final SubscriptionEntity _item;
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpServiceName;
+            _tmpServiceName = _cursor.getString(_cursorIndexOfServiceName);
+            final double _tmpAmount;
+            _tmpAmount = _cursor.getDouble(_cursorIndexOfAmount);
+            final BillingCycle _tmpBillingCycle;
+            final String _tmp;
+            if (_cursor.isNull(_cursorIndexOfBillingCycle)) {
+              _tmp = null;
+            } else {
+              _tmp = _cursor.getString(_cursorIndexOfBillingCycle);
+            }
+            final BillingCycle _tmp_1 = __billingCycleConverter.toBillingCycle(_tmp);
+            if (_tmp_1 == null) {
+              throw new IllegalStateException("Expected NON-NULL 'com.karta.budget.domain.model.BillingCycle', but it was NULL.");
+            } else {
+              _tmpBillingCycle = _tmp_1;
+            }
+            final long _tmpNextBillingTimestamp;
+            _tmpNextBillingTimestamp = _cursor.getLong(_cursorIndexOfNextBillingTimestamp);
+            final int _tmpReminderDaysBefore;
+            _tmpReminderDaysBefore = _cursor.getInt(_cursorIndexOfReminderDaysBefore);
+            final Long _tmpCardId;
+            if (_cursor.isNull(_cursorIndexOfCardId)) {
+              _tmpCardId = null;
+            } else {
+              _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
+            }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
+            final Integer _tmpCustomIntervalDays;
+            if (_cursor.isNull(_cursorIndexOfCustomIntervalDays)) {
+              _tmpCustomIntervalDays = null;
+            } else {
+              _tmpCustomIntervalDays = _cursor.getInt(_cursorIndexOfCustomIntervalDays);
+            }
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp_2;
+            _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp_2 != 0;
+            _item = new SubscriptionEntity(_tmpId,_tmpServiceName,_tmpAmount,_tmpBillingCycle,_tmpNextBillingTimestamp,_tmpReminderDaysBefore,_tmpCardId,_tmpEWalletId,_tmpCustomIntervalDays,_tmpUpdatedAt,_tmpIsDeleted);
+            _result.add(_item);
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+        }
+      }
+
+      @Override
+      protected void finalize() {
+        _statement.release();
+      }
+    });
+  }
+
+  @Override
   public Flow<List<SubscriptionEntity>> observeUpcomingSubscriptions(final long untilTimestamp) {
     final String _sql = "\n"
             + "        SELECT * FROM subscriptions\n"

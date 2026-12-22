@@ -8,6 +8,9 @@ export interface CardPayload {
   cardType?: string;
   cutOffDay?: number | null;
   dueDay?: number | null;
+  customColorStartHex?: string | null;
+  customColorEndHex?: string | null;
+  useCustomColor?: boolean;
   updatedAt: number;
   isDeleted: boolean;
 }
@@ -17,6 +20,9 @@ export interface EWalletPayload {
   provider: string;
   label: string | null;
   balance: number;
+  customColorStartHex?: string | null;
+  customColorEndHex?: string | null;
+  useCustomColor?: boolean;
   createdAt: number;
   updatedAt: number;
   isDeleted: boolean;

@@ -16,11 +16,16 @@ object InputSanitizers {
         input: String,
         maxValue: Double = MAX_MONEY_AMOUNT
     ): String {
+        val cleaned = input.replace("₱", "")
+            .replace("$", "")
+            .replace("PHP", "", ignoreCase = true)
+            .replace(",", "")
+            .replace(" ", "")
         val builder = StringBuilder()
         var hasDecimal = false
         var decimalDigits = 0
 
-        for (ch in input) {
+        for (ch in cleaned) {
             when {
                 ch.isDigit() -> {
                     // Disallow 0 as the first digit

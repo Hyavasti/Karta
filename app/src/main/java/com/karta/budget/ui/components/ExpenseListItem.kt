@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.karta.budget.data.local.entity.ExpenseEntity
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
@@ -76,11 +77,11 @@ fun ExpenseListItem(
                     .background(categoryColor.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(categoryColor)
+                Icon(
+                    imageVector = KartaIcons.categoryIcon(expense.category),
+                    contentDescription = categoryLabel,
+                    tint = categoryColor,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -90,13 +91,29 @@ fun ExpenseListItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text = expense.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = expense.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = formattedPrice,
+                        style = KartaNumericTextStyles.rowAmount.copy(
+                            fontSize = if (formattedPrice.length > 13) 13.sp else 15.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "$categoryLabel · $cardTag",
@@ -113,15 +130,6 @@ fun ExpenseListItem(
                     maxLines = 1
                 )
             }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Text(
-                text = formattedPrice,
-                style = KartaNumericTextStyles.rowAmount,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
         }
     }
 }

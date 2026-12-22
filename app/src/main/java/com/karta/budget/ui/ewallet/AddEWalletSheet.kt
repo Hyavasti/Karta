@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -46,11 +47,20 @@ import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
+import com.karta.budget.ui.wallets.CardColorPickerSheet
+import com.karta.budget.ui.wallets.WalletCardThemes
 
 @Composable
 fun AddEWalletSheet(
     onDismiss: () -> Unit,
-    onConfirm: (provider: String, label: String?, balance: Double) -> Unit
+    onConfirm: (
+        provider: String,
+        label: String?,
+        balance: Double,
+        customColorStartHex: String?,
+        customColorEndHex: String?,
+        useCustomColor: Boolean
+    ) -> Unit
 ) {
     val currency = LocalAppCurrency.current
     val focusManager = LocalFocusManager.current
@@ -60,11 +70,16 @@ fun AddEWalletSheet(
     var accountNameInput by remember { mutableStateOf("") }
     var balanceInput by remember { mutableStateOf("") }
     var balanceError by remember { mutableStateOf<String?>(null) }
+    var customStartHex by remember { mutableStateOf<String?>(null) }
+    var customEndHex by remember { mutableStateOf<String?>(null) }
+    var useCustomColor by remember { mutableStateOf(false) }
+    var showColorPicker by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
     val isDirty = selectedProvider != EWalletEntity.PROVIDERS.first() ||
         accountNameInput.isNotBlank() ||
-        balanceInput.isNotBlank()
+        balanceInput.isNotBlank() ||
+        useCustomColor
 
     Dialog(
         onDismissRequest = {
@@ -222,6 +237,14 @@ fun AddEWalletSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                OutlinedButton(
+                    onClick = { showColorPicker = true },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp)
+                ) {
+                    Text(if (useCustomColor) "Customize Color (Custom)" else "Customize Color")
+                }
+
                 Spacer(modifier = Modifier.height(2.dp))
 
                 Row(
@@ -258,7 +281,10 @@ fun AddEWalletSheet(
                             onConfirm(
                                 selectedProvider,
                                 accountNameInput.trim().takeIf { it.isNotEmpty() },
-                                balanceInput.toDouble()
+                                balanceInput.toDouble(),
+                                customStartHex,
+                                customEndHex,
+                                useCustomColor
                             )
                             onDismiss()
                         },
@@ -276,6 +302,25 @@ fun AddEWalletSheet(
                 }
             }
         }
+    }
+
+    if (showColorPicker) {
+        val displayTitle = accountNameInput.trim().takeIf { it.isNotEmpty() }
+            ?.let { "$selectedProvider • $it" } ?: selectedProvider
+        CardColorPickerSheet(
+            cardTitle = displayTitle,
+            cardBadge = "E-WALLET",
+            presetTheme = WalletCardThemes.forEWallet(selectedProvider),
+            initialStartHex = customStartHex,
+            initialEndHex = customEndHex,
+            initialUseCustom = useCustomColor,
+            onDismiss = { showColorPicker = false },
+            onSave = { startHex, endHex, useCustom ->
+                customStartHex = startHex
+                customEndHex = endHex
+                useCustomColor = useCustom
+            }
+        )
     }
 
     if (showDiscardDialog) {

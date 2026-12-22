@@ -67,6 +67,23 @@ class CardRepository(
         runCatching { onLocalMutation() }
     }
 
+    suspend fun updateCardColor(
+        card: CardEntity,
+        customColorStartHex: String?,
+        customColorEndHex: String?,
+        useCustomColor: Boolean
+    ) {
+        val updated = card.copy(
+            customColorStartHex = customColorStartHex,
+            customColorEndHex = customColorEndHex,
+            useCustomColor = useCustomColor,
+            updatedAt = System.currentTimeMillis(),
+            isDeleted = false
+        )
+        cardDao.upsert(updated)
+        runCatching { onLocalMutation() }
+    }
+
     suspend fun deleteCard(cardId: Long) {
         cardDao.softDeleteById(cardId, System.currentTimeMillis())
         runCatching { onLocalMutation() }

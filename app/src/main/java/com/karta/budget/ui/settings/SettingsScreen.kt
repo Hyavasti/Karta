@@ -77,7 +77,6 @@ fun SettingsScreen(
     state: SettingsState,
     onThemeModeSelected: (ThemeMode) -> Unit,
     onAccentColorSelected: (AppAccentColor) -> Unit,
-    onCurrencySelected: (AppCurrency) -> Unit,
     onBudgetCycleSelected: (BudgetCycleType, Int?) -> Unit,
     onSmartCaptureToggle: (Boolean) -> Unit,
     onSmartCaptureAutoLogToggle: (Boolean) -> Unit,
@@ -91,6 +90,7 @@ fun SettingsScreen(
     onSignOutAnyway: () -> Unit,
     onDismissSignOutDialog: () -> Unit,
     onClearTransientMessages: () -> Unit,
+    onReplayIntro: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
@@ -153,10 +153,6 @@ fun SettingsScreen(
                         .verticalScroll(rightScrollState),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    CurrencySectionCard(
-                        selectedCurrency = state.currency,
-                        onCurrencySelected = onCurrencySelected
-                    )
                     PaydayCycleSectionCard(
                         selectedCycle = state.budgetCycleType,
                         customDay = state.customPaydayDay,
@@ -173,6 +169,7 @@ fun SettingsScreen(
                         onThemeModeSelected = onThemeModeSelected,
                         onAccentColorSelected = onAccentColorSelected
                     )
+                    ReplayIntroRow(onReplayIntro = onReplayIntro)
                 }
             }
         } else {
@@ -194,12 +191,6 @@ fun SettingsScreen(
                         onSaveProfile = onSaveProfile,
                         onBiometricToggle = onBiometricToggle,
                         onSignOut = onSignOut
-                    )
-                }
-                item(key = "settings_currency") {
-                    CurrencySectionCard(
-                        selectedCurrency = state.currency,
-                        onCurrencySelected = onCurrencySelected
                     )
                 }
                 item(key = "settings_payday") {
@@ -224,6 +215,9 @@ fun SettingsScreen(
                         onAccentColorSelected = onAccentColorSelected
                     )
                 }
+                item(key = "settings_replay_intro") {
+                    ReplayIntroRow(onReplayIntro = onReplayIntro)
+                }
             }
         }
         }
@@ -232,6 +226,26 @@ fun SettingsScreen(
             visible = state.isSigningOut,
             message = state.signingOutMessage
         )
+    }
+}
+
+@Composable
+private fun ReplayIntroRow(
+    onReplayIntro: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        TextButton(onClick = onReplayIntro) {
+            Text(
+                text = "Replay Intro",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -436,74 +450,6 @@ private fun ProfileSectionCard(
                     )
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CurrencySectionCard(
-    selectedCurrency: AppCurrency,
-    onCurrencySelected: (AppCurrency) -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Currency",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Used across expenses, cards & subscriptions",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AppCurrency.entries.forEach { currency ->
-                    val isSelected = currency == selectedCurrency
-                    Surface(
-                        onClick = { onCurrencySelected(currency) },
-                        shape = CircleShape,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (isSelected) null else BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 40.dp)
-                            .semantics {
-                                selected = isSelected
-                                contentDescription = "${currency.displayName} (${currency.code})"
-                            }
-                    ) {
-                        Text(
-                            text = "${currency.symbol} ${currency.code}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = "Selected: ${selectedCurrency.displayName}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

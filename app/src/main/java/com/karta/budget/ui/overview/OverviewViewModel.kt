@@ -59,7 +59,6 @@ class OverviewViewModel(
         val eWallets: List<EWalletWithSpend>,
         val cards: List<CardSummary>,
         val safeToSpend: SafeToSpendSummary,
-        val isBiometricEnabled: Boolean,
         val defaultImpulsePayment: ImpulsePaymentSelection
     )
 
@@ -144,7 +143,6 @@ class OverviewViewModel(
             eWallets = eWallets,
             cards = cards,
             safeToSpend = safeToSpend,
-            isBiometricEnabled = prefs.biometricEnabled,
             defaultImpulsePayment = defaultImpulsePayment
         )
     }
@@ -221,7 +219,6 @@ class OverviewViewModel(
                     defaultImpulsePayment = snapshot.defaultImpulsePayment,
                     unpaidSplits = smartTools.unpaidSplits,
                     transfers = smartTools.transfers,
-                    isBiometricEnabled = snapshot.isBiometricEnabled,
                     content = content
                 )
             }.catch {

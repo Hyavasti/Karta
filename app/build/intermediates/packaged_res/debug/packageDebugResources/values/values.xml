@@ -2,6 +2,8 @@
 <resources>
     <color name="ic_launcher_background">#12121A</color>
     <string name="app_name">Karta</string>
+    <string name="shortcut_add_expense_long">Add Expense to Karta</string>
+    <string name="shortcut_add_expense_short">Add Expense</string>
     <style name="Theme.Karta" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#0F1117</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

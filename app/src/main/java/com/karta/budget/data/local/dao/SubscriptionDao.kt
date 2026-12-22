@@ -49,6 +49,15 @@ interface SubscriptionDao {
     @Query(
         """
         SELECT * FROM subscriptions
+        WHERE isDeleted = 0 AND eWalletId = :eWalletId
+        ORDER BY nextBillingTimestamp ASC
+        """
+    )
+    fun observeSubscriptionsForEWallet(eWalletId: String): Flow<List<SubscriptionEntity>>
+
+    @Query(
+        """
+        SELECT * FROM subscriptions
         WHERE isDeleted = 0 AND nextBillingTimestamp <= :untilTimestamp
         ORDER BY nextBillingTimestamp ASC
         """

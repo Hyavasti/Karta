@@ -13,10 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,143 +42,122 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karta.budget.data.local.dao.EWalletWithSpend
+import com.karta.budget.ui.components.skeleton.WalletsSkeleton
 import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
+import com.karta.budget.ui.wallets.KartaWalletCard
+import com.karta.budget.ui.wallets.WalletCardThemes
+import com.karta.budget.ui.wallets.cardScrollCarouselEffect
 
 @Composable
 fun EWalletScreen(
     uiState: EWalletUiState,
-    onUpdateBalance: (EWalletWithSpend, Double) -> Unit,
-    onDeleteEWallet: (String) -> Unit,
+    onEWalletClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedWallet by remember { mutableStateOf<EWalletWithSpend?>(null) }
-    var walletPendingDelete by remember { mutableStateOf<EWalletWithSpend?>(null) }
-    val configuration = LocalConfiguration.current
+    val listState = rememberLazyListState()
+    val currency = LocalAppCurrency.current
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isTwoColumn = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
-            maxWidth >= 600.dp
-        val columns = if (isTwoColumn) 2 else 1
+    LaunchedEffect(Unit) {
+        listState.scrollToItem(0)
+    }
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 88.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(span = { GridItemSpan(columns) }, key = "ewallets_header") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "E-Wallets",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "GCash, PayMaya & GoTyme balances",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            item(span = { GridItemSpan(columns) }, key = "ewallets_overview") {
-                EWalletOverviewCard(
-                    totalWallets = uiState.wallets.size,
-                    totalBalance = uiState.totalBalance,
-                    totalSpent = uiState.totalSpent
+    LazyColumn(
+        state = listState,
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "ewallets_header") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "E-Wallets",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
-            }
-
-            if (uiState.wallets.isEmpty() && !uiState.isLoading) {
-                item(span = { GridItemSpan(columns) }, key = "ewallets_empty") {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "No e-wallets yet",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "Tap + to add your GCash, PayMaya, or GoTyme wallet.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(
-                    items = uiState.wallets,
-                    key = { it.eWallet.id }
-                ) { walletWithSpend ->
-                    EWalletItemCard(
-                        walletWithSpend = walletWithSpend,
-                        onClick = { selectedWallet = walletWithSpend },
-                        onDeleteClick = { walletPendingDelete = walletWithSpend }
-                    )
-                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "GCash, PayMaya & GoTyme balances",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
-    }
 
-    selectedWallet?.let { wallet ->
-        EWalletDetailSheet(
-            walletWithSpend = wallet,
-            onDismiss = { selectedWallet = null },
-            onSaveBalance = { newBalance ->
-                onUpdateBalance(wallet, newBalance)
+        item(key = "ewallets_overview") {
+            EWalletOverviewCard(
+                totalWallets = uiState.wallets.size,
+                totalBalance = uiState.totalBalance,
+                totalSpent = uiState.totalSpent
+            )
+        }
+
+        if (uiState.isLoading) {
+            item(key = "ewallets_loading") {
+                WalletsSkeleton(itemCount = 3)
             }
-        )
-    }
-
-    walletPendingDelete?.let { wallet ->
-        AlertDialog(
-            onDismissRequest = { walletPendingDelete = null },
-            containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            title = { Text("Delete e-wallet?") },
-            text = {
-                Text(
-                    "${wallet.eWallet.displayName()} will be removed. Past expenses will be kept in your history."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteEWallet(wallet.eWallet.id)
-                        walletPendingDelete = null
-                    }
+        } else if (uiState.wallets.isEmpty()) {
+            item(key = "ewallets_empty") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline)
                 ) {
-                    Text("Delete", color = KartaError)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { walletPendingDelete = null }) {
-                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "No e-wallets yet",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "Tap + to add your GCash, PayMaya, or GoTyme wallet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
-        )
+        } else {
+            items(
+                items = uiState.wallets,
+                key = { it.eWallet.id }
+            ) { walletWithSpend ->
+                val wallet = walletWithSpend.eWallet
+                val spentHint = if (walletWithSpend.totalSpent > 0.0) {
+                    "Spent ${currency.format(walletWithSpend.totalSpent)}"
+                } else {
+                    "Active wallet"
+                }
+                KartaWalletCard(
+                    title = wallet.displayName(),
+                    balanceText = currency.format(walletWithSpend.availableBalance),
+                    typeBadge = "E-WALLET",
+                    theme = WalletCardThemes.forEWallet(
+                        provider = wallet.provider,
+                        customColorStartHex = wallet.customColorStartHex,
+                        customColorEndHex = wallet.customColorEndHex,
+                        useCustomColor = wallet.useCustomColor
+                    ),
+                    hideBalance = false,
+                    subtitleLeft = spentHint,
+                    onClick = { onEWalletClick(wallet.id) },
+                    modifier = Modifier.cardScrollCarouselEffect(listState, wallet.id)
+                )
+            }
+        }
     }
 }
 

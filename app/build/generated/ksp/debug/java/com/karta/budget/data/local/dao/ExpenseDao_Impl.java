@@ -517,7 +517,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
 
   @Override
   public Flow<Double> observeTotalAmountSince(final long startTimestamp) {
-    final String _sql = "SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND timestamp >= ?";
+    final String _sql = "SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND title != 'Transfer Fee' AND timestamp >= ?";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
     int _argIndex = 1;
     _statement.bindLong(_argIndex, startTimestamp);
@@ -555,7 +555,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
             + "            COALESCE(SUM(amount), 0.0) AS totalAmount,\n"
             + "            COUNT(*) AS transactionCount\n"
             + "        FROM expenses\n"
-            + "        WHERE isDeleted = 0 AND timestamp >= ?\n"
+            + "        WHERE isDeleted = 0 AND title != 'Transfer Fee' AND timestamp >= ?\n"
             + "        GROUP BY category\n"
             + "        ORDER BY totalAmount DESC\n"
             + "        ";
@@ -613,6 +613,7 @@ public final class ExpenseDao_Impl implements ExpenseDao {
     final String _sql = "\n"
             + "        SELECT * FROM expenses\n"
             + "        WHERE isDeleted = 0\n"
+            + "            AND title != 'Transfer Fee'\n"
             + "            AND timestamp >= ?\n"
             + "            AND (? IS NULL OR category = ?)\n"
             + "            AND (? IS NULL OR customCategoryLabel = ?)\n"
@@ -776,6 +777,96 @@ public final class ExpenseDao_Impl implements ExpenseDao {
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
     int _argIndex = 1;
     _statement.bindLong(_argIndex, cardId);
+    return CoroutinesRoom.createFlow(__db, false, new String[] {"expenses"}, new Callable<List<ExpenseEntity>>() {
+      @Override
+      @NonNull
+      public List<ExpenseEntity> call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfTitle = CursorUtil.getColumnIndexOrThrow(_cursor, "title");
+          final int _cursorIndexOfAmount = CursorUtil.getColumnIndexOrThrow(_cursor, "amount");
+          final int _cursorIndexOfCategory = CursorUtil.getColumnIndexOrThrow(_cursor, "category");
+          final int _cursorIndexOfTimestamp = CursorUtil.getColumnIndexOrThrow(_cursor, "timestamp");
+          final int _cursorIndexOfCardId = CursorUtil.getColumnIndexOrThrow(_cursor, "cardId");
+          final int _cursorIndexOfEWalletId = CursorUtil.getColumnIndexOrThrow(_cursor, "eWalletId");
+          final int _cursorIndexOfCustomCategoryLabel = CursorUtil.getColumnIndexOrThrow(_cursor, "customCategoryLabel");
+          final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
+          final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final List<ExpenseEntity> _result = new ArrayList<ExpenseEntity>(_cursor.getCount());
+          while (_cursor.moveToNext()) {
+            final ExpenseEntity _item;
+            final long _tmpId;
+            _tmpId = _cursor.getLong(_cursorIndexOfId);
+            final String _tmpTitle;
+            _tmpTitle = _cursor.getString(_cursorIndexOfTitle);
+            final double _tmpAmount;
+            _tmpAmount = _cursor.getDouble(_cursorIndexOfAmount);
+            final ExpenseCategory _tmpCategory;
+            final String _tmp;
+            if (_cursor.isNull(_cursorIndexOfCategory)) {
+              _tmp = null;
+            } else {
+              _tmp = _cursor.getString(_cursorIndexOfCategory);
+            }
+            final ExpenseCategory _tmp_1 = __expenseCategoryConverter.toCategory(_tmp);
+            if (_tmp_1 == null) {
+              throw new IllegalStateException("Expected NON-NULL 'com.karta.budget.domain.model.ExpenseCategory', but it was NULL.");
+            } else {
+              _tmpCategory = _tmp_1;
+            }
+            final long _tmpTimestamp;
+            _tmpTimestamp = _cursor.getLong(_cursorIndexOfTimestamp);
+            final Long _tmpCardId;
+            if (_cursor.isNull(_cursorIndexOfCardId)) {
+              _tmpCardId = null;
+            } else {
+              _tmpCardId = _cursor.getLong(_cursorIndexOfCardId);
+            }
+            final String _tmpEWalletId;
+            if (_cursor.isNull(_cursorIndexOfEWalletId)) {
+              _tmpEWalletId = null;
+            } else {
+              _tmpEWalletId = _cursor.getString(_cursorIndexOfEWalletId);
+            }
+            final String _tmpCustomCategoryLabel;
+            if (_cursor.isNull(_cursorIndexOfCustomCategoryLabel)) {
+              _tmpCustomCategoryLabel = null;
+            } else {
+              _tmpCustomCategoryLabel = _cursor.getString(_cursorIndexOfCustomCategoryLabel);
+            }
+            final long _tmpUpdatedAt;
+            _tmpUpdatedAt = _cursor.getLong(_cursorIndexOfUpdatedAt);
+            final boolean _tmpIsDeleted;
+            final int _tmp_2;
+            _tmp_2 = _cursor.getInt(_cursorIndexOfIsDeleted);
+            _tmpIsDeleted = _tmp_2 != 0;
+            _item = new ExpenseEntity(_tmpId,_tmpTitle,_tmpAmount,_tmpCategory,_tmpTimestamp,_tmpCardId,_tmpEWalletId,_tmpCustomCategoryLabel,_tmpUpdatedAt,_tmpIsDeleted);
+            _result.add(_item);
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+        }
+      }
+
+      @Override
+      protected void finalize() {
+        _statement.release();
+      }
+    });
+  }
+
+  @Override
+  public Flow<List<ExpenseEntity>> observeExpensesForEWallet(final String eWalletId) {
+    final String _sql = "\n"
+            + "        SELECT * FROM expenses\n"
+            + "        WHERE isDeleted = 0 AND eWalletId = ?\n"
+            + "        ORDER BY timestamp DESC\n"
+            + "        ";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
+    int _argIndex = 1;
+    _statement.bindString(_argIndex, eWalletId);
     return CoroutinesRoom.createFlow(__db, false, new String[] {"expenses"}, new Callable<List<ExpenseEntity>>() {
       @Override
       @NonNull

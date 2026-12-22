@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.repository.EWalletRepository
+import com.karta.budget.domain.model.EWalletDetail
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -30,12 +32,41 @@ class EWalletViewModel(
             initialValue = EWalletUiState()
         )
 
-    fun addEWallet(provider: String, label: String?, balance: Double) {
+    fun observeEWalletDetail(eWalletId: String): Flow<EWalletDetail?> =
+        eWalletRepository.observeEWalletDetail(eWalletId)
+
+    fun addEWallet(
+        provider: String,
+        label: String?,
+        balance: Double,
+        customColorStartHex: String? = null,
+        customColorEndHex: String? = null,
+        useCustomColor: Boolean = false
+    ) {
         viewModelScope.launch {
             eWalletRepository.addEWallet(
                 provider = provider,
                 label = label,
-                balance = balance
+                balance = balance,
+                customColorStartHex = customColorStartHex,
+                customColorEndHex = customColorEndHex,
+                useCustomColor = useCustomColor
+            )
+        }
+    }
+
+    fun updateColor(
+        walletWithSpend: EWalletWithSpend,
+        customColorStartHex: String?,
+        customColorEndHex: String?,
+        useCustomColor: Boolean
+    ) {
+        viewModelScope.launch {
+            eWalletRepository.updateColor(
+                wallet = walletWithSpend.eWallet,
+                customColorStartHex = customColorStartHex,
+                customColorEndHex = customColorEndHex,
+                useCustomColor = useCustomColor
             )
         }
     }
@@ -45,6 +76,28 @@ class EWalletViewModel(
             eWalletRepository.updateDisplayedBalance(
                 walletWithSpend = walletWithSpend,
                 newDisplayedBalance = newBalance
+            )
+        }
+    }
+
+    fun updateEWalletDetails(
+        walletWithSpend: EWalletWithSpend,
+        provider: String,
+        label: String?,
+        newDisplayedBalance: Double,
+        customColorStartHex: String?,
+        customColorEndHex: String?,
+        useCustomColor: Boolean
+    ) {
+        viewModelScope.launch {
+            eWalletRepository.updateEWalletDetails(
+                walletWithSpend = walletWithSpend,
+                provider = provider,
+                label = label,
+                newDisplayedBalance = newDisplayedBalance,
+                customColorStartHex = customColorStartHex,
+                customColorEndHex = customColorEndHex,
+                useCustomColor = useCustomColor
             )
         }
     }

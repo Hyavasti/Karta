@@ -56,7 +56,7 @@ interface ExpenseDao {
         eWalletId: String?
     ): Int
 
-    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND timestamp >= :startTimestamp")
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND title != 'Transfer Fee' AND timestamp >= :startTimestamp")
     fun observeTotalAmountSince(startTimestamp: Long): Flow<Double>
 
     @Query(
@@ -65,7 +65,7 @@ interface ExpenseDao {
             COALESCE(SUM(amount), 0.0) AS totalAmount,
             COUNT(*) AS transactionCount
         FROM expenses
-        WHERE isDeleted = 0 AND timestamp >= :startTimestamp
+        WHERE isDeleted = 0 AND title != 'Transfer Fee' AND timestamp >= :startTimestamp
         GROUP BY category
         ORDER BY totalAmount DESC
         """
@@ -76,6 +76,7 @@ interface ExpenseDao {
         """
         SELECT * FROM expenses
         WHERE isDeleted = 0
+            AND title != 'Transfer Fee'
             AND timestamp >= :startTimestamp
             AND (:category IS NULL OR category = :category)
             AND (:customLabel IS NULL OR customCategoryLabel = :customLabel)
@@ -109,6 +110,15 @@ interface ExpenseDao {
         """
     )
     fun observeExpensesForCard(cardId: Long): Flow<List<ExpenseEntity>>
+
+    @Query(
+        """
+        SELECT * FROM expenses
+        WHERE isDeleted = 0 AND eWalletId = :eWalletId
+        ORDER BY timestamp DESC
+        """
+    )
+    fun observeExpensesForEWallet(eWalletId: String): Flow<List<ExpenseEntity>>
 
     @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE isDeleted = 0 AND cardId IS NULL AND eWalletId IS NULL")
     fun observeTotalCashExpenses(): Flow<Double>

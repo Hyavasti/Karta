@@ -28,6 +28,12 @@ data class UserPreferences(
     val lastPaymentType: String = "CASH",
     val lastPaymentCardId: Long? = null,
     val lastPaymentEWalletId: String? = null,
+    val hasCompletedOnboarding: Boolean = false,
+    val hideWalletBalances: Boolean = false,
+    val cashCardLabel: String = "Cash on Hand",
+    val cashColorStartHex: String? = null,
+    val cashColorEndHex: String? = null,
+    val cashUseCustomColor: Boolean = false,
     val username: String = "",
     val displayName: String = "",
     val rememberedUsername: String = "",
@@ -64,9 +70,7 @@ class UserPreferencesRepository(
             AppAccentColor.entries.firstOrNull { it.name == name }
         } ?: AppAccentColor.MONOCHROME
 
-        val currency = prefs[KEY_CURRENCY]?.let { code ->
-            AppCurrency.entries.firstOrNull { it.code == code || it.name == code }
-        } ?: AppCurrency.PHP
+        val currency = AppCurrency.PHP
 
         val legacyPaydayDay = prefs[KEY_PAYDAY_DAY_OF_MONTH]?.takeIf { it in 1..31 }
         val savedCycleType = prefs[KEY_BUDGET_CYCLE_TYPE]?.let { name ->
@@ -87,6 +91,12 @@ class UserPreferencesRepository(
             lastPaymentType = prefs[KEY_LAST_PAYMENT_TYPE] ?: "CASH",
             lastPaymentCardId = prefs[KEY_LAST_PAYMENT_CARD_ID],
             lastPaymentEWalletId = prefs[KEY_LAST_PAYMENT_EWALLET_ID],
+            hasCompletedOnboarding = prefs[KEY_HAS_COMPLETED_ONBOARDING] ?: false,
+            hideWalletBalances = prefs[KEY_HIDE_WALLET_BALANCES] ?: false,
+            cashCardLabel = prefs[KEY_CASH_CARD_LABEL]?.takeIf { it.isNotBlank() } ?: "Cash on Hand",
+            cashColorStartHex = prefs[KEY_CASH_COLOR_START_HEX],
+            cashColorEndHex = prefs[KEY_CASH_COLOR_END_HEX],
+            cashUseCustomColor = prefs[KEY_CASH_USE_CUSTOM_COLOR] ?: false,
             username = prefs[KEY_USERNAME].orEmpty(),
             displayName = prefs[KEY_DISPLAY_NAME].orEmpty(),
             rememberedUsername = prefs[KEY_REMEMBERED_USERNAME].orEmpty(),
@@ -174,6 +184,39 @@ class UserPreferencesRepository(
         }
     }
 
+    suspend fun setHasCompletedOnboarding(completed: Boolean) {
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs[KEY_HAS_COMPLETED_ONBOARDING] = completed
+        }
+    }
+
+    suspend fun setHideWalletBalances(hide: Boolean) {
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs[KEY_HIDE_WALLET_BALANCES] = hide
+        }
+    }
+
+    suspend fun setCashCardLabel(label: String) {
+        val cleaned = label.trim().ifBlank { "Cash on Hand" }
+        context.kartaPreferencesStore.edit { prefs ->
+            prefs[KEY_CASH_CARD_LABEL] = cleaned
+        }
+    }
+
+    suspend fun setCashCardColor(
+        startHex: String?,
+        endHex: String?,
+        useCustomColor: Boolean
+    ) {
+        context.kartaPreferencesStore.edit { prefs ->
+            if (startHex.isNullOrBlank()) prefs.remove(KEY_CASH_COLOR_START_HEX)
+            else prefs[KEY_CASH_COLOR_START_HEX] = startHex
+            if (endHex.isNullOrBlank()) prefs.remove(KEY_CASH_COLOR_END_HEX)
+            else prefs[KEY_CASH_COLOR_END_HEX] = endHex
+            prefs[KEY_CASH_USE_CUSTOM_COLOR] = useCustomColor
+        }
+    }
+
     suspend fun saveAuthSession(
         accountId: String,
         username: String,
@@ -250,6 +293,12 @@ class UserPreferencesRepository(
         val KEY_LAST_PAYMENT_TYPE = stringPreferencesKey("last_payment_type")
         val KEY_LAST_PAYMENT_CARD_ID = longPreferencesKey("last_payment_card_id")
         val KEY_LAST_PAYMENT_EWALLET_ID = stringPreferencesKey("last_payment_ewallet_id")
+        val KEY_HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
+        val KEY_HIDE_WALLET_BALANCES = booleanPreferencesKey("hide_wallet_balances")
+        val KEY_CASH_CARD_LABEL = stringPreferencesKey("cash_card_label")
+        val KEY_CASH_COLOR_START_HEX = stringPreferencesKey("cash_color_start_hex")
+        val KEY_CASH_COLOR_END_HEX = stringPreferencesKey("cash_color_end_hex")
+        val KEY_CASH_USE_CUSTOM_COLOR = booleanPreferencesKey("cash_use_custom_color")
         val KEY_NEON_SYNC_ID = stringPreferencesKey("neon_sync_id")
         val KEY_SESSION_TOKEN = stringPreferencesKey("session_token")
         val KEY_LAST_SYNCED_TIMESTAMP = longPreferencesKey("last_synced_timestamp")

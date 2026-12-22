@@ -3,6 +3,7 @@ package com.karta.budget.ui.subscriptions
 import com.karta.budget.ui.settings.LocalAppCurrency
 
 import android.content.res.Configuration
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -28,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.domain.model.BillingCycle
+import com.karta.budget.ui.components.skeleton.SubscriptionsSkeleton
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import java.text.NumberFormat
@@ -56,6 +60,7 @@ fun SubscriptionsScreen(
     uiState: SubscriptionsUiState,
     onUpdateSubscription: (SubscriptionEntity) -> Unit,
     onDeleteSubscription: (Long) -> Unit,
+    isInitialSyncing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
@@ -65,8 +70,21 @@ fun SubscriptionsScreen(
         val isTwoColumn = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             maxWidth >= 600.dp
         val columns = if (isTwoColumn) 2 else 1
+        val gridState = rememberLazyGridState()
 
+        LaunchedEffect(Unit) {
+            gridState.scrollToItem(0)
+        }
+
+        Crossfade(targetState = isInitialSyncing, label = "subs_loading_crossfade") { loading ->
+        if (loading) {
+            SubscriptionsSkeleton(
+                count = 4,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+            )
+        } else {
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 88.dp),
@@ -140,6 +158,8 @@ fun SubscriptionsScreen(
                     )
                 }
             }
+        }
+        }
         }
     }
 

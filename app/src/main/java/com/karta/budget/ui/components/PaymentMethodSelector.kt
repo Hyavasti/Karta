@@ -60,7 +60,8 @@ fun PaymentMethodSelector(
     onTypeSelected: (PaymentMethodType) -> Unit,
     onCardSelected: (Long) -> Unit,
     onEWalletSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    requiredAmount: Double? = null
 ) {
     val currency = LocalAppCurrency.current
 
@@ -129,10 +130,15 @@ fun PaymentMethodSelector(
         }
 
         if (selectedType == PaymentMethodType.CASH && showBalance) {
+            val cashInsufficient = requiredAmount != null && availableCashBalance < requiredAmount
             Text(
-                text = "Available: ${currency.format(availableCashBalance)}",
+                text = if (cashInsufficient) {
+                    "Available: ${currency.format(availableCashBalance)} · Insufficient"
+                } else {
+                    "Available: ${currency.format(availableCashBalance)}"
+                },
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (cashInsufficient) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -185,8 +191,31 @@ fun PaymentMethodSelector(
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         cards.forEach { summary ->
+                            val isInsufficient = requiredAmount != null && summary.remainingLimit < requiredAmount
+                            val balanceText = currency.format(summary.remainingLimit)
                             DropdownMenuItem(
-                                text = { Text("${summary.card.cardName} • ${summary.card.lastFourDigits}") },
+                                enabled = !isInsufficient,
+                                text = {
+                                    Column {
+                                        Text(
+                                            text = "${summary.card.cardName} • ${summary.card.lastFourDigits}",
+                                            color = if (isInsufficient) {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                        Text(
+                                            text = if (isInsufficient) "$balanceText · Insufficient" else balanceText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isInsufficient) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                },
                                 onClick = {
                                     onCardSelected(summary.card.id)
                                     cardMenuExpanded = false
@@ -198,10 +227,15 @@ fun PaymentMethodSelector(
 
                 if (showBalance && selectedCardSummary != null) {
                     val captionPrefix = if (selectedCardSummary.card.isDebit) "Available:" else "Remaining limit:"
+                    val selectedInsufficient = requiredAmount != null && selectedCardSummary.remainingLimit < requiredAmount
                     Text(
-                        text = "$captionPrefix ${currency.format(selectedCardSummary.remainingLimit)}",
+                        text = if (selectedInsufficient) {
+                            "$captionPrefix ${currency.format(selectedCardSummary.remainingLimit)} · Insufficient"
+                        } else {
+                            "$captionPrefix ${currency.format(selectedCardSummary.remainingLimit)}"
+                        },
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (selectedInsufficient) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -254,8 +288,31 @@ fun PaymentMethodSelector(
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         eWallets.forEach { walletWithSpend ->
+                            val isInsufficient = requiredAmount != null && walletWithSpend.availableBalance < requiredAmount
+                            val balanceText = currency.format(walletWithSpend.availableBalance)
                             DropdownMenuItem(
-                                text = { Text(walletWithSpend.eWallet.displayName()) },
+                                enabled = !isInsufficient,
+                                text = {
+                                    Column {
+                                        Text(
+                                            text = walletWithSpend.eWallet.displayName(),
+                                            color = if (isInsufficient) {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                        Text(
+                                            text = if (isInsufficient) "$balanceText · Insufficient" else balanceText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isInsufficient) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                },
                                 onClick = {
                                     onEWalletSelected(walletWithSpend.eWallet.id)
                                     walletMenuExpanded = false
@@ -266,10 +323,15 @@ fun PaymentMethodSelector(
                 }
 
                 if (showBalance && selectedWallet != null) {
+                    val selectedInsufficient = requiredAmount != null && selectedWallet.availableBalance < requiredAmount
                     Text(
-                        text = "Available: ${currency.format(selectedWallet.availableBalance)}",
+                        text = if (selectedInsufficient) {
+                            "Available: ${currency.format(selectedWallet.availableBalance)} · Insufficient"
+                        } else {
+                            "Available: ${currency.format(selectedWallet.availableBalance)}"
+                        },
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (selectedInsufficient) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

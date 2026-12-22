@@ -28,14 +28,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const [cards, eWallets, expenses, cashEntries, subscriptions, transfers, wishlist, splits] = await Promise.all([
       sql`
-        SELECT local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, card_type, cut_off_day, due_day, updated_at, is_deleted
+        SELECT local_id, card_name, last_four_digits, spending_limit, accent_hex, expiration_date, card_type, cut_off_day, due_day, custom_color_start_hex, custom_color_end_hex, use_custom_color, updated_at, is_deleted
         FROM karta_cards
         WHERE account_id = ${accountId}
           AND updated_at > ${lastPulledAt}
         ORDER BY local_id ASC
       `,
       sql`
-        SELECT id, provider, label, balance, created_at, updated_at, is_deleted
+        SELECT id, provider, label, balance, custom_color_start_hex, custom_color_end_hex, use_custom_color, created_at, updated_at, is_deleted
         FROM karta_ewallets
         WHERE account_id = ${accountId}
           AND updated_at > ${lastPulledAt}
@@ -98,6 +98,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         cardType: (row.card_type as string) === 'DEBIT' ? 'DEBIT' : 'CREDIT',
         cutOffDay: row.cut_off_day === null || row.cut_off_day === undefined ? null : Number(row.cut_off_day),
         dueDay: row.due_day === null || row.due_day === undefined ? null : Number(row.due_day),
+        customColorStartHex: (row.custom_color_start_hex as string | null) ?? null,
+        customColorEndHex: (row.custom_color_end_hex as string | null) ?? null,
+        useCustomColor: Boolean(row.use_custom_color),
         updatedAt: Number(row.updated_at),
         isDeleted: Boolean(row.is_deleted)
       })),
@@ -106,6 +109,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         provider: row.provider as string,
         label: (row.label as string | null) ?? null,
         balance: Number(row.balance),
+        customColorStartHex: (row.custom_color_start_hex as string | null) ?? null,
+        customColorEndHex: (row.custom_color_end_hex as string | null) ?? null,
+        useCustomColor: Boolean(row.use_custom_color),
         createdAt: Number(row.created_at),
         updatedAt: Number(row.updated_at),
         isDeleted: Boolean(row.is_deleted)

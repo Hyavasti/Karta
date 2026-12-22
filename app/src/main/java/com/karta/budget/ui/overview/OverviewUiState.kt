@@ -40,9 +40,11 @@ data class OverviewUiState(
     val defaultImpulsePayment: ImpulsePaymentSelection = ImpulsePaymentSelection.Cash,
     val unpaidSplits: List<SplitEntity> = emptyList(),
     val transfers: List<TransferEntity> = emptyList(),
-    val isBiometricEnabled: Boolean = true,
     val content: OverviewContentState = OverviewContentState.Loading
 ) {
+    val isLoading: Boolean
+        get() = content is OverviewContentState.Loading
+
     val selectedCategory: ExpenseCategory?
         get() = when (val filter = selectedCategoryFilter) {
             OverviewCategoryFilter.All -> null

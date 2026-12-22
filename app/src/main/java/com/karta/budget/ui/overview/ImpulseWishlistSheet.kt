@@ -55,6 +55,7 @@ import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
+import java.util.Locale
 
 private enum class ImpulseCoolingTab {
     COOLING,
@@ -71,6 +72,8 @@ fun ImpulseWishlistSheet(
     eWalletsWithSpend: List<EWalletWithSpend> = emptyList(),
     cardSummaries: List<CardSummary> = emptyList(),
     defaultPaymentSelection: ImpulsePaymentSelection = ImpulsePaymentSelection.Cash,
+    initialItemName: String? = null,
+    initialPrice: Double? = null,
     onAddCoolingItem: (itemName: String, price: Double, category: String, reasonTag: String?) -> Unit,
     onBuyNow: (WishlistEntity, ImpulsePaymentSelection?) -> Unit,
     onSkipIt: (WishlistEntity) -> Unit,
@@ -85,13 +88,25 @@ fun ImpulseWishlistSheet(
         items.filter { it.status == WishlistEntity.STATUS_COOLING }
     }
 
-    var selectedTab by remember {
+    var selectedTab by remember(initialItemName, initialPrice) {
         mutableStateOf(
-            if (coolingItems.isNotEmpty()) ImpulseCoolingTab.COOLING else ImpulseCoolingTab.ADD_NEW
+            if (initialItemName != null || initialPrice != null || coolingItems.isEmpty()) {
+                ImpulseCoolingTab.ADD_NEW
+            } else {
+                ImpulseCoolingTab.COOLING
+            }
         )
     }
-    var itemNameInput by remember { mutableStateOf("") }
-    var priceInput by remember { mutableStateOf("") }
+    var itemNameInput by remember(initialItemName) {
+        mutableStateOf(InputSanitizers.sanitizeExpenseTitle(initialItemName.orEmpty()))
+    }
+    var priceInput by remember(initialPrice) {
+        mutableStateOf(
+            initialPrice?.let {
+                InputSanitizers.sanitizeDecimalAmount(String.format(Locale.US, "%.2f", it.coerceAtLeast(1.0)))
+            }.orEmpty()
+        )
+    }
     var selectedReasonTag by remember { mutableStateOf<String?>(null) }
     var itemNameError by remember { mutableStateOf<String?>(null) }
     var priceError by remember { mutableStateOf<String?>(null) }

@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,12 +17,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
@@ -37,16 +45,18 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.karta.budget.domain.model.ExpenseCategory
@@ -57,8 +67,9 @@ import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import com.karta.budget.ui.theme.KartaSuccess
 import com.karta.budget.ui.theme.accentColor
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun AddExpenseStepTwo(
     state: AddExpenseState,
@@ -94,6 +105,7 @@ fun AddExpenseStepTwo(
                     SelectablePill(
                         label = category.displayName,
                         dotColor = category.accentColor(),
+                        icon = com.karta.budget.ui.components.KartaIcons.categoryIcon(category),
                         isSelected = state.selectedCategory == category,
                         onClick = { onCategorySelected(category) }
                     )
@@ -127,6 +139,11 @@ fun AddExpenseStepTwo(
             }
         }
 
+        val totalAmount = state.amountInput.toDoubleOrNull() ?: 0.0
+        val friendsTotal = if (state.isSplitEnabled) state.splitShares.sumOf { it.amount } else 0.0
+        val requiredAmount = com.karta.budget.ui.overview.AffordabilityCalculator
+            .roundCentavos((totalAmount - friendsTotal).coerceAtLeast(0.0))
+
         PaymentMethodSelector(
             selectedType = state.selectedPaymentType,
             selectedCardId = state.selectedCardId,
@@ -135,6 +152,7 @@ fun AddExpenseStepTwo(
             eWallets = state.availableEWallets,
             availableCashBalance = state.availableCashBalance,
             showBalance = true,
+            requiredAmount = requiredAmount.takeIf { it > 0.0 },
             errorMessage = state.paymentMethodError,
             onTypeSelected = onPaymentTypeSelected,
             onCardSelected = { cardId -> onCardSelected(cardId) },
@@ -164,6 +182,10 @@ fun AddExpenseStepTwo(
 
             AnimatedVisibility(visible = state.isSplitEnabled) {
                 val currency = LocalAppCurrency.current
+                val focusManager = LocalFocusManager.current
+                val keyboardController = LocalSoftwareKeyboardController.current
+                val splitBringIntoViewRequester = remember { BringIntoViewRequester() }
+                val coroutineScope = rememberCoroutineScope()
                 val totalAmount = state.amountInput.toDoubleOrNull() ?: 0.0
                 val yourShare = (totalAmount - state.splitShares.sumOf { it.amount }).coerceAtLeast(0.0)
 
@@ -185,34 +207,64 @@ fun AddExpenseStepTwo(
                             color = KartaSuccess
                         )
 
-                        state.splitShares.forEach { share ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        if (state.splitShares.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 132.dp)
+                                    .verticalScroll(rememberScrollState())
                             ) {
-                                Text(
-                                    text = "${share.personName} · ${currency.format(share.amount)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton(
-                                    onClick = { onRemoveSplitShare(share.id) },
-                                    modifier = Modifier.size(28.dp)
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Remove ${share.personName}",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp)
-                                    )
+                                    state.splitShares.forEach { share ->
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(
+                                                KartaHairlineBorderWidth,
+                                                MaterialTheme.colorScheme.outline
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(
+                                                    start = 10.dp,
+                                                    end = 6.dp,
+                                                    top = 5.dp,
+                                                    bottom = 5.dp
+                                                ),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "${share.personName} · ${currency.format(share.amount)}",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                IconButton(
+                                                    onClick = { onRemoveSplitShare(share.id) },
+                                                    modifier = Modifier.size(20.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Close,
+                                                        contentDescription = "Remove ${share.personName}",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .bringIntoViewRequester(splitBringIntoViewRequester),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -221,9 +273,20 @@ fun AddExpenseStepTwo(
                                 onValueChange = onSplitFriendNameChange,
                                 placeholder = { Text("Friend") },
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Words,
+                                    imeAction = ImeAction.Next
+                                ),
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused) {
+                                            coroutineScope.launch {
+                                                splitBringIntoViewRequester.bringIntoView()
+                                            }
+                                        }
+                                    }
                             )
                             OutlinedTextField(
                                 value = state.splitFriendAmountInput,
@@ -231,14 +294,34 @@ fun AddExpenseStepTwo(
                                 placeholder = { Text("Share") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(
-                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        onAddSplitShare()
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                    }
                                 ),
                                 textStyle = KartaNumericTextStyles.rowAmount.copy(color = MaterialTheme.colorScheme.onSurface),
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(0.85f)
+                                modifier = Modifier
+                                    .weight(0.85f)
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused) {
+                                            coroutineScope.launch {
+                                                splitBringIntoViewRequester.bringIntoView()
+                                            }
+                                        }
+                                    }
                             )
                             Button(
-                                onClick = onAddSplitShare,
+                                onClick = {
+                                    onAddSplitShare()
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                },
                                 shape = CircleShape,
                                 modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                             ) {
@@ -256,6 +339,10 @@ fun AddExpenseStepTwo(
                     }
                 }
             }
+
+            if (state.isSplitEnabled) {
+                Spacer(modifier = Modifier.height(24.dp))
+            }
         }
 
         if (state.saveError != null) {
@@ -265,44 +352,6 @@ fun AddExpenseStepTwo(
                 color = MaterialTheme.colorScheme.error
             )
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedButton(
-                onClick = onBackClick,
-                enabled = !state.isSaving,
-                shape = CircleShape,
-                border = BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp)
-            ) {
-                Text(
-                    text = "Back",
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            Button(
-                onClick = onSaveClick,
-                enabled = !state.isSaving,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .weight(1.6f)
-                    .defaultMinSize(minHeight = 48.dp)
-            ) {
-                Text(
-                    text = if (state.isSaving) "Saving..." else "Save Expense",
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-        }
     }
 }
 
@@ -311,7 +360,8 @@ private fun SelectablePill(
     label: String,
     dotColor: Color?,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
 ) {
     Surface(
         onClick = onClick,
@@ -326,7 +376,15 @@ private fun SelectablePill(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (dotColor != null) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else (dotColor ?: MaterialTheme.colorScheme.onSurfaceVariant),
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            } else if (dotColor != null) {
                 Box(
                     modifier = Modifier
                         .size(8.dp)

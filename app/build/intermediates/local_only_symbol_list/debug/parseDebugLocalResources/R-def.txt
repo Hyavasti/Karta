@@ -6,4 +6,7 @@ drawable karta_icon
 mipmap ic_launcher
 mipmap ic_launcher_round
 string app_name
+string shortcut_add_expense_long
+string shortcut_add_expense_short
 style Theme.Karta
+xml shortcuts

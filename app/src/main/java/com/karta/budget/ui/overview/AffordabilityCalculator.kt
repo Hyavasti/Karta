@@ -54,6 +54,9 @@ data class AffordabilitySimulationResult(
  */
 object AffordabilityCalculator {
 
+    fun roundCentavos(value: Double): Double =
+        kotlin.math.round(value * 100.0) / 100.0
+
     fun resolveNextPaydayDate(
         today: LocalDate,
         cycleType: BudgetCycleType,
@@ -112,12 +115,14 @@ object AffordabilityCalculator {
             .sumOf { it.amount }
 
         val daysRemaining = max(1, ChronoUnit.DAYS.between(today, nextPayday).toInt())
-        val safeToSpend = max(0.0, (liquidBalance - upcomingSubs) / daysRemaining)
+        val roundedLiquid = roundCentavos(liquidBalance)
+        val roundedSubs = roundCentavos(upcomingSubs)
+        val safeToSpend = roundCentavos(max(0.0, (roundedLiquid - roundedSubs) / daysRemaining))
 
         return SafeToSpendSummary(
             safeToSpendToday = safeToSpend,
-            liquidBalance = liquidBalance,
-            upcomingSubscriptionsTotal = upcomingSubs,
+            liquidBalance = roundedLiquid,
+            upcomingSubscriptionsTotal = roundedSubs,
             daysRemaining = daysRemaining,
             nextPaydayDate = nextPayday,
             budgetCycleType = cycleType
@@ -175,16 +180,18 @@ object AffordabilityCalculator {
         val sortedResults = allMethods.sortedWith(
             compareBy<MethodAffordability>(
                 { item ->
-                    when {
-                        !item.canAfford -> 4
-                        item.kind == AffordabilityAccountKind.CASH ||
-                            item.kind == AffordabilityAccountKind.EWALLET -> 1
-                        item.kind == AffordabilityAccountKind.DEBIT_CARD -> 2
-                        else -> 3
+                    if (!item.canAfford) {
+                        4
+                    } else {
+                        when (item.kind) {
+                            AffordabilityAccountKind.CASH -> 0
+                            AffordabilityAccountKind.EWALLET -> 1
+                            AffordabilityAccountKind.DEBIT_CARD -> 2
+                            AffordabilityAccountKind.CREDIT_CARD -> 3
+                        }
                     }
                 },
                 { item -> -item.signedRemaining },
-                { item -> if (item.kind == AffordabilityAccountKind.CASH) 0 else 1 },
                 { item -> item.label.lowercase() }
             )
         )

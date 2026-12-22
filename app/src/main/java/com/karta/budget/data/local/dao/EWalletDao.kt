@@ -49,4 +49,17 @@ interface EWalletDao {
         """
     )
     fun observeAllEWalletsWithSpend(): Flow<List<EWalletWithSpend>>
+
+    @Query(
+        """
+        SELECT w.*,
+            COALESCE(SUM(CASE WHEN e.id IS NOT NULL AND e.isDeleted = 0 THEN e.amount ELSE 0.0 END), 0.0) AS totalSpent
+        FROM ewallets w
+        LEFT JOIN expenses e ON e.eWalletId = w.id
+        WHERE w.isDeleted = 0 AND w.id = :eWalletId
+        GROUP BY w.id
+        LIMIT 1
+        """
+    )
+    fun observeEWalletWithSpend(eWalletId: String): Flow<EWalletWithSpend?>
 }

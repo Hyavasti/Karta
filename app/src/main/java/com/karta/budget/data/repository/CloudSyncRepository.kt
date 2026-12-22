@@ -64,14 +64,24 @@ class CloudSyncRepository(
     private val _isBackgroundPulling = MutableStateFlow(false)
     val isBackgroundPulling: StateFlow<Boolean> = _isBackgroundPulling.asStateFlow()
 
-    fun triggerBackgroundPull() {
-        if (backgroundPullJob?.isActive == true) return
+    private val _isInitialSyncInProgress = MutableStateFlow(false)
+    val isInitialSyncInProgress: StateFlow<Boolean> = _isInitialSyncInProgress.asStateFlow()
+
+    fun triggerBackgroundPull(isInitialSync: Boolean = false) {
+        if (backgroundPullJob?.isActive == true) {
+            if (isInitialSync) _isInitialSyncInProgress.value = true
+            return
+        }
+        if (isInitialSync) {
+            _isInitialSyncInProgress.value = true
+        }
         backgroundPullJob = autoSyncScope.launch {
             _isBackgroundPulling.value = true
             try {
                 restoreFromCloud()
             } finally {
                 _isBackgroundPulling.value = false
+                _isInitialSyncInProgress.value = false
             }
         }
     }
@@ -97,6 +107,7 @@ class CloudSyncRepository(
         backgroundPullJob?.cancel()
         backgroundPullJob = null
         _isBackgroundPulling.value = false
+        _isInitialSyncInProgress.value = false
     }
 
     suspend fun backupNow(): Result<CloudSyncResult> = runCatching {
@@ -253,7 +264,10 @@ class CloudSyncRepository(
         cutOffDay = cutOffDay,
         dueDay = dueDay,
         updatedAt = updatedAt,
-        isDeleted = isDeleted
+        isDeleted = isDeleted,
+        customColorStartHex = customColorStartHex,
+        customColorEndHex = customColorEndHex,
+        useCustomColor = useCustomColor
     )
 
     private fun EWalletEntity.toDto() = EWalletSyncDto(
@@ -263,7 +277,10 @@ class CloudSyncRepository(
         balance = balance,
         createdAt = createdAt,
         updatedAt = updatedAt,
-        isDeleted = isDeleted
+        isDeleted = isDeleted,
+        customColorStartHex = customColorStartHex,
+        customColorEndHex = customColorEndHex,
+        useCustomColor = useCustomColor
     )
 
     private fun ExpenseEntity.toDto() = ExpenseSyncDto(
@@ -313,7 +330,10 @@ class CloudSyncRepository(
         cutOffDay = cutOffDay,
         dueDay = dueDay,
         updatedAt = updatedAt,
-        isDeleted = isDeleted
+        isDeleted = isDeleted,
+        customColorStartHex = customColorStartHex,
+        customColorEndHex = customColorEndHex,
+        useCustomColor = useCustomColor
     )
 
     private fun EWalletSyncDto.toEntity() = EWalletEntity(
@@ -323,7 +343,10 @@ class CloudSyncRepository(
         balance = balance,
         createdAt = createdAt,
         updatedAt = updatedAt,
-        isDeleted = isDeleted
+        isDeleted = isDeleted,
+        customColorStartHex = customColorStartHex,
+        customColorEndHex = customColorEndHex,
+        useCustomColor = useCustomColor
     )
 
     private fun ExpenseSyncDto.toEntity() = ExpenseEntity(

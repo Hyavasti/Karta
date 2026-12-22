@@ -91,7 +91,7 @@ public final class CardDao_Impl implements CardDao {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT INTO `cards` (`id`,`cardName`,`lastFourDigits`,`spendingLimit`,`accentHex`,`expirationDate`,`cardType`,`cutOffDay`,`dueDay`,`updatedAt`,`isDeleted`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?)";
+        return "INSERT INTO `cards` (`id`,`cardName`,`lastFourDigits`,`spendingLimit`,`accentHex`,`expirationDate`,`cardType`,`cutOffDay`,`dueDay`,`updatedAt`,`isDeleted`,`customColorStartHex`,`customColorEndHex`,`useCustomColor`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -117,12 +117,24 @@ public final class CardDao_Impl implements CardDao {
         statement.bindLong(10, entity.getUpdatedAt());
         final int _tmp = entity.isDeleted() ? 1 : 0;
         statement.bindLong(11, _tmp);
+        if (entity.getCustomColorStartHex() == null) {
+          statement.bindNull(12);
+        } else {
+          statement.bindString(12, entity.getCustomColorStartHex());
+        }
+        if (entity.getCustomColorEndHex() == null) {
+          statement.bindNull(13);
+        } else {
+          statement.bindString(13, entity.getCustomColorEndHex());
+        }
+        final int _tmp_1 = entity.getUseCustomColor() ? 1 : 0;
+        statement.bindLong(14, _tmp_1);
       }
     }, new EntityDeletionOrUpdateAdapter<CardEntity>(__db) {
       @Override
       @NonNull
       protected String createQuery() {
-        return "UPDATE `cards` SET `id` = ?,`cardName` = ?,`lastFourDigits` = ?,`spendingLimit` = ?,`accentHex` = ?,`expirationDate` = ?,`cardType` = ?,`cutOffDay` = ?,`dueDay` = ?,`updatedAt` = ?,`isDeleted` = ? WHERE `id` = ?";
+        return "UPDATE `cards` SET `id` = ?,`cardName` = ?,`lastFourDigits` = ?,`spendingLimit` = ?,`accentHex` = ?,`expirationDate` = ?,`cardType` = ?,`cutOffDay` = ?,`dueDay` = ?,`updatedAt` = ?,`isDeleted` = ?,`customColorStartHex` = ?,`customColorEndHex` = ?,`useCustomColor` = ? WHERE `id` = ?";
       }
 
       @Override
@@ -148,7 +160,19 @@ public final class CardDao_Impl implements CardDao {
         statement.bindLong(10, entity.getUpdatedAt());
         final int _tmp = entity.isDeleted() ? 1 : 0;
         statement.bindLong(11, _tmp);
-        statement.bindLong(12, entity.getId());
+        if (entity.getCustomColorStartHex() == null) {
+          statement.bindNull(12);
+        } else {
+          statement.bindString(12, entity.getCustomColorStartHex());
+        }
+        if (entity.getCustomColorEndHex() == null) {
+          statement.bindNull(13);
+        } else {
+          statement.bindString(13, entity.getCustomColorEndHex());
+        }
+        final int _tmp_1 = entity.getUseCustomColor() ? 1 : 0;
+        statement.bindLong(14, _tmp_1);
+        statement.bindLong(15, entity.getId());
       }
     });
   }
@@ -287,6 +311,9 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final int _cursorIndexOfCustomColorStartHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorStartHex");
+          final int _cursorIndexOfCustomColorEndHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorEndHex");
+          final int _cursorIndexOfUseCustomColor = CursorUtil.getColumnIndexOrThrow(_cursor, "useCustomColor");
           final List<CardEntity> _result = new ArrayList<CardEntity>(_cursor.getCount());
           while (_cursor.moveToNext()) {
             final CardEntity _item;
@@ -322,7 +349,23 @@ public final class CardDao_Impl implements CardDao {
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
+            final String _tmpCustomColorStartHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorStartHex)) {
+              _tmpCustomColorStartHex = null;
+            } else {
+              _tmpCustomColorStartHex = _cursor.getString(_cursorIndexOfCustomColorStartHex);
+            }
+            final String _tmpCustomColorEndHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorEndHex)) {
+              _tmpCustomColorEndHex = null;
+            } else {
+              _tmpCustomColorEndHex = _cursor.getString(_cursorIndexOfCustomColorEndHex);
+            }
+            final boolean _tmpUseCustomColor;
+            final int _tmp_1;
+            _tmp_1 = _cursor.getInt(_cursorIndexOfUseCustomColor);
+            _tmpUseCustomColor = _tmp_1 != 0;
+            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted,_tmpCustomColorStartHex,_tmpCustomColorEndHex,_tmpUseCustomColor);
             _result.add(_item);
           }
           return _result;
@@ -358,6 +401,9 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final int _cursorIndexOfCustomColorStartHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorStartHex");
+          final int _cursorIndexOfCustomColorEndHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorEndHex");
+          final int _cursorIndexOfUseCustomColor = CursorUtil.getColumnIndexOrThrow(_cursor, "useCustomColor");
           final CardEntity _result;
           if (_cursor.moveToFirst()) {
             final long _tmpId;
@@ -392,7 +438,23 @@ public final class CardDao_Impl implements CardDao {
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
+            final String _tmpCustomColorStartHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorStartHex)) {
+              _tmpCustomColorStartHex = null;
+            } else {
+              _tmpCustomColorStartHex = _cursor.getString(_cursorIndexOfCustomColorStartHex);
+            }
+            final String _tmpCustomColorEndHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorEndHex)) {
+              _tmpCustomColorEndHex = null;
+            } else {
+              _tmpCustomColorEndHex = _cursor.getString(_cursorIndexOfCustomColorEndHex);
+            }
+            final boolean _tmpUseCustomColor;
+            final int _tmp_1;
+            _tmp_1 = _cursor.getInt(_cursorIndexOfUseCustomColor);
+            _tmpUseCustomColor = _tmp_1 != 0;
+            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted,_tmpCustomColorStartHex,_tmpCustomColorEndHex,_tmpUseCustomColor);
           } else {
             _result = null;
           }
@@ -426,6 +488,9 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final int _cursorIndexOfCustomColorStartHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorStartHex");
+          final int _cursorIndexOfCustomColorEndHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorEndHex");
+          final int _cursorIndexOfUseCustomColor = CursorUtil.getColumnIndexOrThrow(_cursor, "useCustomColor");
           final List<CardEntity> _result = new ArrayList<CardEntity>(_cursor.getCount());
           while (_cursor.moveToNext()) {
             final CardEntity _item;
@@ -461,7 +526,23 @@ public final class CardDao_Impl implements CardDao {
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
+            final String _tmpCustomColorStartHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorStartHex)) {
+              _tmpCustomColorStartHex = null;
+            } else {
+              _tmpCustomColorStartHex = _cursor.getString(_cursorIndexOfCustomColorStartHex);
+            }
+            final String _tmpCustomColorEndHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorEndHex)) {
+              _tmpCustomColorEndHex = null;
+            } else {
+              _tmpCustomColorEndHex = _cursor.getString(_cursorIndexOfCustomColorEndHex);
+            }
+            final boolean _tmpUseCustomColor;
+            final int _tmp_1;
+            _tmp_1 = _cursor.getInt(_cursorIndexOfUseCustomColor);
+            _tmpUseCustomColor = _tmp_1 != 0;
+            _item = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted,_tmpCustomColorStartHex,_tmpCustomColorEndHex,_tmpUseCustomColor);
             _result.add(_item);
           }
           return _result;
@@ -500,6 +581,9 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final int _cursorIndexOfCustomColorStartHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorStartHex");
+          final int _cursorIndexOfCustomColorEndHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorEndHex");
+          final int _cursorIndexOfUseCustomColor = CursorUtil.getColumnIndexOrThrow(_cursor, "useCustomColor");
           final CardEntity _result;
           if (_cursor.moveToFirst()) {
             final long _tmpId;
@@ -534,7 +618,23 @@ public final class CardDao_Impl implements CardDao {
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
+            final String _tmpCustomColorStartHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorStartHex)) {
+              _tmpCustomColorStartHex = null;
+            } else {
+              _tmpCustomColorStartHex = _cursor.getString(_cursorIndexOfCustomColorStartHex);
+            }
+            final String _tmpCustomColorEndHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorEndHex)) {
+              _tmpCustomColorEndHex = null;
+            } else {
+              _tmpCustomColorEndHex = _cursor.getString(_cursorIndexOfCustomColorEndHex);
+            }
+            final boolean _tmpUseCustomColor;
+            final int _tmp_1;
+            _tmp_1 = _cursor.getInt(_cursorIndexOfUseCustomColor);
+            _tmpUseCustomColor = _tmp_1 != 0;
+            _result = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted,_tmpCustomColorStartHex,_tmpCustomColorEndHex,_tmpUseCustomColor);
           } else {
             _result = null;
           }
@@ -582,6 +682,9 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final int _cursorIndexOfCustomColorStartHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorStartHex");
+          final int _cursorIndexOfCustomColorEndHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorEndHex");
+          final int _cursorIndexOfUseCustomColor = CursorUtil.getColumnIndexOrThrow(_cursor, "useCustomColor");
           final int _cursorIndexOfTotalSpent = CursorUtil.getColumnIndexOrThrow(_cursor, "totalSpent");
           final int _cursorIndexOfRemainingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "remainingLimit");
           final int _cursorIndexOfSubscriptionCount = CursorUtil.getColumnIndexOrThrow(_cursor, "subscriptionCount");
@@ -626,7 +729,23 @@ public final class CardDao_Impl implements CardDao {
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
+            final String _tmpCustomColorStartHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorStartHex)) {
+              _tmpCustomColorStartHex = null;
+            } else {
+              _tmpCustomColorStartHex = _cursor.getString(_cursorIndexOfCustomColorStartHex);
+            }
+            final String _tmpCustomColorEndHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorEndHex)) {
+              _tmpCustomColorEndHex = null;
+            } else {
+              _tmpCustomColorEndHex = _cursor.getString(_cursorIndexOfCustomColorEndHex);
+            }
+            final boolean _tmpUseCustomColor;
+            final int _tmp_1;
+            _tmp_1 = _cursor.getInt(_cursorIndexOfUseCustomColor);
+            _tmpUseCustomColor = _tmp_1 != 0;
+            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted,_tmpCustomColorStartHex,_tmpCustomColorEndHex,_tmpUseCustomColor);
             _result = new CardSummary(_tmpCard,_tmpTotalSpent,_tmpRemainingLimit,_tmpSubscriptionCount);
           } else {
             _result = null;
@@ -674,6 +793,9 @@ public final class CardDao_Impl implements CardDao {
           final int _cursorIndexOfDueDay = CursorUtil.getColumnIndexOrThrow(_cursor, "dueDay");
           final int _cursorIndexOfUpdatedAt = CursorUtil.getColumnIndexOrThrow(_cursor, "updatedAt");
           final int _cursorIndexOfIsDeleted = CursorUtil.getColumnIndexOrThrow(_cursor, "isDeleted");
+          final int _cursorIndexOfCustomColorStartHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorStartHex");
+          final int _cursorIndexOfCustomColorEndHex = CursorUtil.getColumnIndexOrThrow(_cursor, "customColorEndHex");
+          final int _cursorIndexOfUseCustomColor = CursorUtil.getColumnIndexOrThrow(_cursor, "useCustomColor");
           final int _cursorIndexOfTotalSpent = CursorUtil.getColumnIndexOrThrow(_cursor, "totalSpent");
           final int _cursorIndexOfRemainingLimit = CursorUtil.getColumnIndexOrThrow(_cursor, "remainingLimit");
           final int _cursorIndexOfSubscriptionCount = CursorUtil.getColumnIndexOrThrow(_cursor, "subscriptionCount");
@@ -719,7 +841,23 @@ public final class CardDao_Impl implements CardDao {
             final int _tmp;
             _tmp = _cursor.getInt(_cursorIndexOfIsDeleted);
             _tmpIsDeleted = _tmp != 0;
-            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted);
+            final String _tmpCustomColorStartHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorStartHex)) {
+              _tmpCustomColorStartHex = null;
+            } else {
+              _tmpCustomColorStartHex = _cursor.getString(_cursorIndexOfCustomColorStartHex);
+            }
+            final String _tmpCustomColorEndHex;
+            if (_cursor.isNull(_cursorIndexOfCustomColorEndHex)) {
+              _tmpCustomColorEndHex = null;
+            } else {
+              _tmpCustomColorEndHex = _cursor.getString(_cursorIndexOfCustomColorEndHex);
+            }
+            final boolean _tmpUseCustomColor;
+            final int _tmp_1;
+            _tmp_1 = _cursor.getInt(_cursorIndexOfUseCustomColor);
+            _tmpUseCustomColor = _tmp_1 != 0;
+            _tmpCard = new CardEntity(_tmpId,_tmpCardName,_tmpLastFourDigits,_tmpSpendingLimit,_tmpAccentHex,_tmpExpirationDate,_tmpCardType,_tmpCutOffDay,_tmpDueDay,_tmpUpdatedAt,_tmpIsDeleted,_tmpCustomColorStartHex,_tmpCustomColorEndHex,_tmpUseCustomColor);
             _item = new CardSummary(_tmpCard,_tmpTotalSpent,_tmpRemainingLimit,_tmpSubscriptionCount);
             _result.add(_item);
           }

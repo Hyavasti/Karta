@@ -56,6 +56,8 @@ import com.karta.budget.domain.worker.ReminderScheduler
 import com.karta.budget.ui.auth.AuthScreen
 import com.karta.budget.ui.auth.AuthViewModel
 import com.karta.budget.ui.navigation.KartaNavHost
+import com.karta.budget.ui.onboarding.OnboardingScreen
+import com.karta.budget.ui.onboarding.OnboardingViewModel
 import com.karta.budget.ui.settings.ThemeMode
 import com.karta.budget.ui.settings.UserPreferencesRepository
 import com.karta.budget.ui.theme.KartaTheme
@@ -63,12 +65,16 @@ import com.karta.budget.ui.theme.KartaTheme
 class MainActivity : FragmentActivity() {
     private val pendingNotificationDraftState = mutableStateOf<PendingNotificationDraft?>(null)
     private val openImpulseHoldSignalState = mutableStateOf(0)
+    private val openAddExpenseSignalState = mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingNotificationDraftState.value = extractNotificationDraft(intent)
         if (consumeOpenImpulseHoldExtra(intent)) {
             openImpulseHoldSignalState.value += 1
+        }
+        if (consumeOpenAddExpenseExtra(intent)) {
+            openAddExpenseSignalState.value += 1
         }
 
         ReminderScheduler.ensureDailyReminderSchedule(applicationContext)
@@ -81,6 +87,7 @@ class MainActivity : FragmentActivity() {
 
         val expenseRepository = ExpenseRepository(
             expenseDao = database.expenseDao(),
+            database = database,
             onLocalMutation = cloudSyncRepository::triggerAutoPush
         )
         val cardRepository = CardRepository(
@@ -97,6 +104,8 @@ class MainActivity : FragmentActivity() {
         )
         val eWalletRepository = EWalletRepository(
             eWalletDao = database.eWalletDao(),
+            expenseDao = database.expenseDao(),
+            subscriptionDao = database.subscriptionDao(),
             onLocalMutation = cloudSyncRepository::triggerAutoPush
         )
         val subscriptionRepository = SubscriptionRepository(
@@ -137,6 +146,7 @@ class MainActivity : FragmentActivity() {
 
             var isAuthReady by remember { mutableStateOf(false) }
             var isUnlockedForSession by remember { mutableStateOf(false) }
+            var isSigningInFromOnboarding by remember { mutableStateOf(false) }
             val authViewModel: AuthViewModel = viewModel(
                 factory = AuthViewModel.provideFactory(authRepository)
             )
@@ -180,7 +190,7 @@ class MainActivity : FragmentActivity() {
                     accentColor = prefs.accentColor,
                     currency = prefs.currency
                 ) {
-                    if (!canEnterApp) {
+                    if (!canEnterApp || isSigningInFromOnboarding) {
                         val authState by authViewModel.uiState.collectAsStateWithLifecycle()
 
                         AuthScreen(
@@ -192,6 +202,7 @@ class MainActivity : FragmentActivity() {
                             onPinDigitClick = { digit ->
                                 authViewModel.appendPinDigit(digit) {
                                     isUnlockedForSession = true
+                                    isSigningInFromOnboarding = false
                                 }
                             },
                             onPinBackspaceClick = authViewModel::backspacePin,
@@ -206,6 +217,7 @@ class MainActivity : FragmentActivity() {
                                         onSuccess = {
                                             authViewModel.unlockWithBiometrics {
                                                 isUnlockedForSession = true
+                                                isSigningInFromOnboarding = false
                                             }
                                         },
                                         onFallbackToPin = {
@@ -227,8 +239,31 @@ class MainActivity : FragmentActivity() {
                             onSwitchAccount = authViewModel::switchToFullLogin,
                             onSubmit = {
                                 authViewModel.submit(
-                                    onAuthenticated = { isUnlockedForSession = true }
+                                    onAuthenticated = {
+                                        isUnlockedForSession = true
+                                        isSigningInFromOnboarding = false
+                                    }
                                 )
+                            }
+                        )
+                    } else if (!prefs.hasCompletedOnboarding) {
+                        val onboardingViewModel: OnboardingViewModel = viewModel(
+                            factory = OnboardingViewModel.provideFactory(
+                                preferencesRepository = preferencesRepository,
+                                cashRepository = cashRepository,
+                                eWalletRepository = eWalletRepository
+                            )
+                        )
+                        OnboardingScreen(
+                            viewModel = onboardingViewModel,
+                            isSignedIn = prefs.isSignedIn,
+                            signedInUsername = prefs.effectiveDisplayName,
+                            isReplayMode = false,
+                            onCompleted = {},
+                            onSignInClick = {
+                                onboardingViewModel.completeOnboarding {
+                                    isSigningInFromOnboarding = true
+                                }
                             }
                         )
                     } else {
@@ -245,10 +280,13 @@ class MainActivity : FragmentActivity() {
                             cloudSyncRepository = cloudSyncRepository,
                             authRepository = authRepository,
                             username = prefs.effectiveDisplayName,
+                            isSignedIn = prefs.isSignedIn,
                             pendingNotificationDraft = pendingNotificationDraftState.value,
                             onConsumeNotificationDraft = { pendingNotificationDraftState.value = null },
                             openImpulseHoldSignal = openImpulseHoldSignalState.value,
-                            onConsumeImpulseHoldSignal = { openImpulseHoldSignalState.value = 0 }
+                            onConsumeImpulseHoldSignal = { openImpulseHoldSignalState.value = 0 },
+                            openAddExpenseSignal = openAddExpenseSignalState.value,
+                            onConsumeAddExpenseSignal = { openAddExpenseSignalState.value = 0 }
                         )
                     }
                 }
@@ -265,6 +303,18 @@ class MainActivity : FragmentActivity() {
         if (consumeOpenImpulseHoldExtra(intent)) {
             openImpulseHoldSignalState.value += 1
         }
+        if (consumeOpenAddExpenseExtra(intent)) {
+            openAddExpenseSignalState.value += 1
+        }
+    }
+
+    private fun consumeOpenAddExpenseExtra(intent: Intent?): Boolean {
+        if (intent == null) return false
+        val shouldOpen = intent.getBooleanExtra(EXTRA_OPEN_ADD_EXPENSE, false)
+        if (shouldOpen) {
+            intent.removeExtra(EXTRA_OPEN_ADD_EXPENSE)
+        }
+        return shouldOpen
     }
 
     private fun consumeOpenImpulseHoldExtra(intent: Intent?): Boolean {
@@ -283,11 +333,18 @@ class MainActivity : FragmentActivity() {
         if (amount < 1.0) return null
         val note = intent.getStringExtra(TransactionNotificationListener.EXTRA_DRAFT_NOTE)
         val provider = intent.getStringExtra(TransactionNotificationListener.EXTRA_DRAFT_PROVIDER) ?: return null
+        intent.removeExtra(TransactionNotificationListener.EXTRA_DRAFT_AMOUNT)
+        intent.removeExtra(TransactionNotificationListener.EXTRA_DRAFT_NOTE)
+        intent.removeExtra(TransactionNotificationListener.EXTRA_DRAFT_PROVIDER)
         return PendingNotificationDraft(
             amount = amount,
             note = note,
             provider = provider
         )
+    }
+
+    private companion object {
+        const val EXTRA_OPEN_ADD_EXPENSE = "extra_open_add_expense"
     }
 }
 

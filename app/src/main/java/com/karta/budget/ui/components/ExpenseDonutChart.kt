@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.karta.budget.domain.model.CategoryTotal
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.ui.theme.KartaNumericTextStyles
@@ -44,7 +46,10 @@ fun ExpenseDonutChart(
     chartSize: Dp = 220.dp,
     strokeWidth: Dp = 22.dp
 ) {
-    val formattedTotal = LocalAppCurrency.current.format(totalAmount)
+    val currency = LocalAppCurrency.current
+    val formattedTotal = currency.format(totalAmount)
+    val centerAmountText = formatDonutCenterAmount(totalAmount, currency.symbol, formattedTotal)
+    val innerMaxWidth = (chartSize - (strokeWidth * 2) - 20.dp).coerceAtLeast(80.dp)
     val positiveSlices = breakdown.filter { it.totalAmount > 0.0 }
     val sliceTotal = positiveSlices.sumOf { it.totalAmount }
     val trackColor = MaterialTheme.colorScheme.outline
@@ -110,22 +115,44 @@ fun ExpenseDonutChart(
         }
 
         Column(
+            modifier = Modifier.widthIn(max = innerMaxWidth),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = "EXPENSES",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = formattedTotal,
-                style = KartaNumericTextStyles.heroAmount,
+                text = centerAmountText,
+                style = KartaNumericTextStyles.heroAmount.copy(
+                    fontSize = when {
+                        centerAmountText.length > 12 -> 18.sp
+                        centerAmountText.length > 9 -> 22.sp
+                        else -> 26.sp
+                    }
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false
             )
         }
+    }
+}
+
+private fun formatDonutCenterAmount(
+    amount: Double,
+    symbol: String,
+    fullFormatted: String
+): String {
+    val absAmount = kotlin.math.abs(amount)
+    return when {
+        absAmount >= 1_000_000_000.0 -> String.format(Locale.US, "%s%.2fB", symbol, amount / 1_000_000_000.0)
+        absAmount >= 1_000_000.0 -> String.format(Locale.US, "%s%.2fM", symbol, amount / 1_000_000.0)
+        else -> fullFormatted
     }
 }

@@ -37,10 +37,12 @@ class TransactionNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
+        val notification = sbn.notification ?: return
+        if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         val packageName = sbn.packageName ?: return
         if (!WalletProviderRegistry.isSupportedPackage(packageName)) return
 
-        val extras = sbn.notification?.extras ?: return
+        val extras = notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
         val text = bigText ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()

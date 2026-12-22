@@ -41,7 +41,7 @@ import com.karta.budget.data.local.entity.WishlistEntity
         WishlistEntity::class,
         SplitEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 @TypeConverters(
@@ -169,6 +169,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE ewallets ADD COLUMN customColorStartHex TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE ewallets ADD COLUMN customColorEndHex TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE ewallets ADD COLUMN useCustomColor INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE cards ADD COLUMN customColorStartHex TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE cards ADD COLUMN customColorEndHex TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE cards ADD COLUMN useCustomColor INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -185,7 +196,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_5_6,
                         MIGRATION_6_7,
                         MIGRATION_7_8,
-                        MIGRATION_8_9
+                        MIGRATION_8_9,
+                        MIGRATION_9_10
                     )
                     .build()
                     .also { db ->

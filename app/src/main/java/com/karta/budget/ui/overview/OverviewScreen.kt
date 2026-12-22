@@ -3,6 +3,7 @@ package com.karta.budget.ui.overview
 import com.karta.budget.ui.settings.LocalAppCurrency
 
 import android.content.res.Configuration
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +58,7 @@ import com.karta.budget.ui.components.ExpenseDonutChart
 import com.karta.budget.ui.components.ExpenseListItem
 import com.karta.budget.ui.components.ListCardSkeleton
 import com.karta.budget.ui.components.OverviewChartSkeleton
+import com.karta.budget.ui.components.skeleton.OverviewSkeleton
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import com.karta.budget.ui.theme.accentColor
@@ -68,13 +71,16 @@ fun OverviewScreen(
     onCategoryFilterSelected: (OverviewCategoryFilter) -> Unit,
     onClearCategoryFilter: () -> Unit,
     onExecuteTransfer: (String, String?, String, String?, Double, Double, String?) -> Unit,
-    onVerifyPin: suspend (String) -> Result<Unit>,
     onAddCoolingItem: (String, Double, String, String?) -> Unit,
     onSkipWishlistItem: (WishlistEntity) -> Unit,
     onBuyWishlistItem: (WishlistEntity, ImpulsePaymentSelection?) -> Unit,
     onRestoreWishlistItem: (WishlistEntity) -> Unit,
     onMarkSplitPaid: (SplitEntity, String, String?) -> Unit,
     onRetry: () -> Unit,
+    onLogSimulatedExpense: (Double, String, ImpulsePaymentSelection) -> Unit = { _, _, _ -> },
+    onNavigateToWallets: () -> Unit = {},
+    onNavigateToSubscriptions: () -> Unit = {},
+    isInitialSyncing: Boolean = false,
     openWishlistSignal: Int = 0,
     onConsumeWishlistSignal: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -82,9 +88,20 @@ fun OverviewScreen(
     val configuration = LocalConfiguration.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val portraitListState = rememberLazyListState()
+    val leftPaneListState = rememberLazyListState()
+    val rightPaneListState = rememberLazyListState()
+
+    LaunchedEffect(Unit) {
+        portraitListState.scrollToItem(0)
+        leftPaneListState.scrollToItem(0)
+        rightPaneListState.scrollToItem(0)
+    }
     var showAffordabilitySheet by remember { mutableStateOf(false) }
+    var showSafeToSpendBreakdown by remember { mutableStateOf(false) }
     var showTransferSheet by remember { mutableStateOf(false) }
     var showWishlistSheet by remember { mutableStateOf(false) }
+    var pendingHoldPrefill by remember { mutableStateOf<Pair<Double, String>?>(null) }
 
     LaunchedEffect(openWishlistSignal) {
         if (openWishlistSignal > 0) {
@@ -93,11 +110,30 @@ fun OverviewScreen(
         }
     }
 
+    val showSkeleton = uiState.isLoading || isInitialSyncing
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTwoPane = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             maxWidth >= 600.dp
 
-        if (isTwoPane) {
+        Crossfade(targetState = showSkeleton, label = "overview_loading_crossfade") { loading ->
+        if (loading) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 16.dp, bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "header_loading") {
+                    OverviewHeader(
+                        username = username,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+                item(key = "skeleton_overview") {
+                    OverviewSkeleton(modifier = Modifier.padding(horizontal = 16.dp))
+                }
+            }
+        } else if (isTwoPane) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -106,6 +142,7 @@ fun OverviewScreen(
             ) {
                 // Left pane: Header and Donut Chart
                 LazyColumn(
+                    state = leftPaneListState,
                     modifier = Modifier
                         .weight(0.46f)
                         .fillMaxSize(),
@@ -123,6 +160,7 @@ fun OverviewScreen(
                             summary = uiState.safeToSpend,
                             streakDays = uiState.noSpendStreakDays,
                             onCheckAffordabilityClick = { showAffordabilitySheet = true },
+                            onBreakdownClick = { showSafeToSpendBreakdown = true },
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
@@ -190,6 +228,7 @@ fun OverviewScreen(
 
                 // Right pane: Expense feed
                 LazyColumn(
+                    state = rightPaneListState,
                     modifier = Modifier
                         .weight(0.54f)
                         .fillMaxSize(),
@@ -243,6 +282,7 @@ fun OverviewScreen(
         } else {
             // Portrait vertical stacked layout
             LazyColumn(
+                state = portraitListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 16.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -259,6 +299,7 @@ fun OverviewScreen(
                         summary = uiState.safeToSpend,
                         streakDays = uiState.noSpendStreakDays,
                         onCheckAffordabilityClick = { showAffordabilitySheet = true },
+                        onBreakdownClick = { showSafeToSpendBreakdown = true },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -269,6 +310,16 @@ fun OverviewScreen(
                         coolingCount = coolingCount,
                         onTransferClick = { showTransferSheet = true },
                         onWishlistClick = { showWishlistSheet = true },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+
+                item(key = "connected_accounts") {
+                    ConnectedAccountsStrip(
+                        liquidBalance = uiState.safeToSpend.liquidBalance,
+                        upcomingSubscriptionsTotal = uiState.safeToSpend.upcomingSubscriptionsTotal,
+                        onWalletsClick = onNavigateToWallets,
+                        onSubscriptionsClick = onNavigateToSubscriptions,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -286,14 +337,8 @@ fun OverviewScreen(
 
                 when (val content = uiState.content) {
                     OverviewContentState.Loading -> {
-                        item(key = "loading_chart") {
-                            OverviewChartSkeleton(modifier = Modifier.padding(horizontal = 16.dp))
-                        }
-                        item(key = "loading_list") {
-                            ListCardSkeleton(
-                                count = 4,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
+                        item(key = "loading_overview") {
+                            OverviewSkeleton(modifier = Modifier.padding(horizontal = 16.dp))
                         }
                     }
 
@@ -369,6 +414,7 @@ fun OverviewScreen(
                 }
             }
         }
+        }
     }
 
     if (showAffordabilitySheet) {
@@ -377,7 +423,27 @@ fun OverviewScreen(
             eWallets = uiState.eWalletsWithSpend,
             cards = uiState.cardSummaries,
             upcomingSubscriptionsTotal = uiState.safeToSpend.upcomingSubscriptionsTotal,
+            safeToSpend = uiState.safeToSpend,
+            onLogAsExpense = { amount, itemName, recommendedPayment ->
+                showAffordabilitySheet = false
+                onLogSimulatedExpense(amount, itemName, recommendedPayment)
+            },
+            onPutOnHold = { amount, itemName ->
+                showAffordabilitySheet = false
+                pendingHoldPrefill = amount to itemName
+                showWishlistSheet = true
+            },
             onDismiss = { showAffordabilitySheet = false }
+        )
+    }
+
+    if (showSafeToSpendBreakdown) {
+        SafeToSpendBreakdownSheet(
+            summary = uiState.safeToSpend,
+            availableCash = uiState.availableCashBalance,
+            eWallets = uiState.eWalletsWithSpend,
+            cards = uiState.cardSummaries,
+            onDismiss = { showSafeToSpendBreakdown = false }
         )
     }
 
@@ -387,8 +453,6 @@ fun OverviewScreen(
             eWallets = uiState.eWalletsWithSpend,
             cards = uiState.cardSummaries,
             transfers = uiState.transfers,
-            isBiometricEnabled = uiState.isBiometricEnabled,
-            onVerifyPin = onVerifyPin,
             onDismiss = { showTransferSheet = false },
             onConfirmTransfer = { fromType, fromId, toType, toId, amount, feeAmount, note ->
                 onExecuteTransfer(fromType, fromId, toType, toId, amount, feeAmount, note)
@@ -409,14 +473,20 @@ fun OverviewScreen(
             eWalletsWithSpend = uiState.eWalletsWithSpend,
             cardSummaries = uiState.cardSummaries,
             defaultPaymentSelection = uiState.defaultImpulsePayment,
+            initialItemName = pendingHoldPrefill?.second,
+            initialPrice = pendingHoldPrefill?.first,
             onAddCoolingItem = onAddCoolingItem,
             onBuyNow = { item, paymentSelection ->
+                pendingHoldPrefill = null
                 onBuyWishlistItem(item, paymentSelection)
                 showWishlistSheet = false
             },
             onSkipIt = onSkipWishlistItem,
             onRestoreSkippedItem = onRestoreWishlistItem,
-            onDismiss = { showWishlistSheet = false }
+            onDismiss = {
+                pendingHoldPrefill = null
+                showWishlistSheet = false
+            }
         )
     }
 

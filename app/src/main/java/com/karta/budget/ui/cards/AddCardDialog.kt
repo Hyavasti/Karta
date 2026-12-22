@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -51,6 +52,8 @@ import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
+import com.karta.budget.ui.wallets.CardColorPickerSheet
+import com.karta.budget.ui.wallets.WalletCardThemes
 
 private val CardAccentOptions = listOf(
     "#6BA4E8",
@@ -72,7 +75,10 @@ fun AddCardDialog(
         expirationDate: String,
         cardType: String,
         cutOffDay: Int?,
-        dueDay: Int?
+        dueDay: Int?,
+        customColorStartHex: String?,
+        customColorEndHex: String?,
+        useCustomColor: Boolean
     ) -> Unit
 ) {
     var cardType by remember { mutableStateOf(CardEntity.TYPE_CREDIT) }
@@ -83,6 +89,10 @@ fun AddCardDialog(
     var cutOffInput by remember { mutableStateOf("") }
     var dueInput by remember { mutableStateOf("") }
     var selectedHex by remember { mutableStateOf(CardAccentOptions.first()) }
+    var customStartHex by remember { mutableStateOf<String?>(null) }
+    var customEndHex by remember { mutableStateOf<String?>(null) }
+    var useCustomColor by remember { mutableStateOf(false) }
+    var showColorPicker by remember { mutableStateOf(false) }
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var digitsError by remember { mutableStateOf<String?>(null) }
@@ -364,7 +374,17 @@ fun AddCardDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
+
+                OutlinedButton(
+                    onClick = { showColorPicker = true },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp)
+                ) {
+                    Text(if (useCustomColor) "Customize Color (Custom)" else "Customize Color")
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -423,7 +443,10 @@ fun AddCardDialog(
                                     ExpirationDateVisualTransformation.formatMmYy(expirationDigits),
                                     cardType,
                                     if (isDebit) null else cutOffInput.toIntOrNull(),
-                                    if (isDebit) null else dueInput.toIntOrNull()
+                                    if (isDebit) null else dueInput.toIntOrNull(),
+                                    customStartHex,
+                                    customEndHex,
+                                    useCustomColor
                                 )
                             }
                         },
@@ -439,6 +462,28 @@ fun AddCardDialog(
                 }
             }
         }
+    }
+
+    if (showColorPicker) {
+        val previewTitle = if (cardName.isNotBlank() && lastFour.length == 4) {
+            "${cardName.trim()} •••• $lastFour"
+        } else {
+            cardName.trim().ifBlank { "Your Card" }
+        }
+        CardColorPickerSheet(
+            cardTitle = previewTitle,
+            cardBadge = if (isDebit) "DEBIT" else "CREDIT",
+            presetTheme = WalletCardThemes.forCard(cardName, selectedHex),
+            initialStartHex = customStartHex,
+            initialEndHex = customEndHex,
+            initialUseCustom = useCustomColor,
+            onDismiss = { showColorPicker = false },
+            onSave = { startHex, endHex, useCustom ->
+                customStartHex = startHex
+                customEndHex = endHex
+                useCustomColor = useCustom
+            }
+        )
     }
 
     if (showDiscardDialog) {

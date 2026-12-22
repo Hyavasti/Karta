@@ -19,7 +19,10 @@ data class CardEntity(
     val cutOffDay: Int? = null,
     val dueDay: Int? = null,
     val updatedAt: Long = System.currentTimeMillis(),
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+    val customColorStartHex: String? = null,
+    val customColorEndHex: String? = null,
+    val useCustomColor: Boolean = false
 ) {
     val isDebit: Boolean
         get() = cardType == TYPE_DEBIT

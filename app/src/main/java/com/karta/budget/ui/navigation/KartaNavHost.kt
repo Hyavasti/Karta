@@ -1,6 +1,7 @@
 package com.karta.budget.ui.navigation
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,8 @@ import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.DonutLarge
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,6 +41,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -76,27 +81,41 @@ import com.karta.budget.ui.cards.CardsViewModel
 import com.karta.budget.ui.cash.AddCashBottomSheet
 import com.karta.budget.ui.cash.CashScreen
 import com.karta.budget.ui.cash.CashViewModel
+import com.karta.budget.ui.components.KartaIcons
 import com.karta.budget.ui.components.SyncingTopBanner
 import com.karta.budget.ui.ewallet.AddEWalletSheet
-import com.karta.budget.ui.ewallet.EWalletScreen
+import com.karta.budget.ui.ewallet.EWalletDetailScreen
 import com.karta.budget.ui.ewallet.EWalletViewModel
+import com.karta.budget.ui.onboarding.OnboardingScreen
+import com.karta.budget.ui.onboarding.OnboardingViewModel
 import com.karta.budget.ui.overview.ImpulsePaymentSelection
 import com.karta.budget.ui.overview.OverviewScreen
 import com.karta.budget.ui.overview.OverviewViewModel
 import com.karta.budget.ui.settings.SettingsScreen
 import com.karta.budget.ui.settings.SettingsViewModel
+import com.karta.budget.ui.settings.UserPreferences
 import com.karta.budget.ui.settings.UserPreferencesRepository
 import com.karta.budget.ui.subscriptions.AddSubscriptionBottomSheet
 import com.karta.budget.ui.subscriptions.AddSubscriptionViewModel
 import com.karta.budget.ui.subscriptions.SubscriptionsScreen
 import com.karta.budget.ui.subscriptions.SubscriptionsViewModel
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
+import com.karta.budget.ui.wallets.WalletsScreen
+import com.karta.budget.ui.wallets.WalletsSubTab
+import kotlinx.coroutines.launch
 
 private const val CARD_DETAIL_ROUTE = "card_detail/{cardId}"
+private const val EWALLET_DETAIL_ROUTE = "ewallet_detail/{eWalletId}"
 
 private data class PendingWishlistBuy(
     val item: WishlistEntity,
     val paymentSelection: ImpulsePaymentSelection?
+)
+
+private data class PendingSimulatorExpense(
+    val amount: Double,
+    val title: String,
+    val paymentSelection: ImpulsePaymentSelection
 )
 
 private enum class KartaDestination(
@@ -105,12 +124,10 @@ private enum class KartaDestination(
     val icon: ImageVector,
     val shortLabel: String = label
 ) {
-    OVERVIEW("overview", "Overview", Icons.Outlined.DonutLarge),
-    CASH("cash", "Cash", Icons.Outlined.Payments),
-    EWALLETS("ewallets", "E-Wallets", Icons.Outlined.AccountBalanceWallet),
-    CARDS("cards", "Cards", Icons.Outlined.CreditCard),
-    SUBSCRIPTIONS("subscriptions", "Subscriptions", Icons.Outlined.Autorenew, "Subs"),
-    SETTINGS("settings", "Settings", Icons.Outlined.Settings)
+    OVERVIEW("overview", "Overview", KartaIcons.NavOverview),
+    WALLETS("wallets", "Wallets", KartaIcons.NavWallets),
+    SUBSCRIPTIONS("subscriptions", "Subscriptions", KartaIcons.NavSubscriptions, "Subs"),
+    SETTINGS("settings", "Settings", KartaIcons.NavSettings)
 }
 
 @Composable
@@ -127,10 +144,13 @@ fun KartaNavHost(
     cloudSyncRepository: CloudSyncRepository,
     authRepository: AuthRepository,
     username: String,
+    isSignedIn: Boolean = false,
     pendingNotificationDraft: PendingNotificationDraft? = null,
     onConsumeNotificationDraft: () -> Unit = {},
     openImpulseHoldSignal: Int = 0,
     onConsumeImpulseHoldSignal: () -> Unit = {},
+    openAddExpenseSignal: Int = 0,
+    onConsumeAddExpenseSignal: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
@@ -139,6 +159,7 @@ fun KartaNavHost(
 
     var showAddExpenseSheet by remember { mutableStateOf(false) }
     var pendingWishlistBuy by remember { mutableStateOf<PendingWishlistBuy?>(null) }
+    var pendingSimulatorExpense by remember { mutableStateOf<PendingSimulatorExpense?>(null) }
     var activeNotificationDraft by remember { mutableStateOf<PendingNotificationDraft?>(null) }
 
     LaunchedEffect(pendingNotificationDraft) {
@@ -158,20 +179,34 @@ fun KartaNavHost(
             }
         }
     }
+    LaunchedEffect(openAddExpenseSignal) {
+        if (openAddExpenseSignal > 0) {
+            showAddExpenseSheet = true
+            onConsumeAddExpenseSignal()
+        }
+    }
     var showAddCashSheet by remember { mutableStateOf(false) }
     var showAddEWalletSheet by remember { mutableStateOf(false) }
     var showAddSubscriptionSheet by remember { mutableStateOf(false) }
     var showAddCardDialog by remember { mutableStateOf(false) }
+    var activeWalletsSubTab by rememberSaveable { mutableStateOf(WalletsSubTab.EWALLETS) }
+    var isReplayingIntro by rememberSaveable { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    val userPrefs by preferencesRepository.preferencesFlow
+        .collectAsStateWithLifecycle(initialValue = UserPreferences())
 
-    val showChrome = currentRoute != CARD_DETAIL_ROUTE
-    val showFab = currentRoute == KartaDestination.OVERVIEW.route ||
-        currentRoute == KartaDestination.CASH.route ||
-        currentRoute == KartaDestination.EWALLETS.route ||
-        currentRoute == KartaDestination.CARDS.route ||
-        currentRoute == KartaDestination.SUBSCRIPTIONS.route
+    val showChrome = currentRoute != CARD_DETAIL_ROUTE &&
+        currentRoute != EWALLET_DETAIL_ROUTE &&
+        !isReplayingIntro
+    val showFab = !isReplayingIntro && (
+        currentRoute == KartaDestination.OVERVIEW.route ||
+            currentRoute == KartaDestination.WALLETS.route ||
+            currentRoute == KartaDestination.SUBSCRIPTIONS.route
+        )
 
     val configuration = LocalConfiguration.current
     val isBackgroundSyncing by cloudSyncRepository.isBackgroundPulling.collectAsStateWithLifecycle()
+    val isInitialSyncing by cloudSyncRepository.isInitialSyncInProgress.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val screenWidth = maxWidth
@@ -187,10 +222,12 @@ fun KartaNavHost(
                     FloatingActionButton(
                         onClick = {
                             when (currentRoute) {
-                                KartaDestination.CASH.route -> showAddCashSheet = true
-                                KartaDestination.EWALLETS.route -> showAddEWalletSheet = true
+                                KartaDestination.WALLETS.route -> when (activeWalletsSubTab) {
+                                    WalletsSubTab.EWALLETS -> showAddEWalletSheet = true
+                                    WalletsSubTab.CARDS -> showAddCardDialog = true
+                                    WalletsSubTab.CASH -> showAddCashSheet = true
+                                }
                                 KartaDestination.SUBSCRIPTIONS.route -> showAddSubscriptionSheet = true
-                                KartaDestination.CARDS.route -> showAddCardDialog = true
                                 else -> showAddExpenseSheet = true
                             }
                         },
@@ -199,12 +236,14 @@ fun KartaNavHost(
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Add,
+                            imageVector = KartaIcons.Add,
                             contentDescription = when (currentRoute) {
-                                KartaDestination.CASH.route -> "Add cash"
-                                KartaDestination.EWALLETS.route -> "Add e-wallet"
+                                KartaDestination.WALLETS.route -> when (activeWalletsSubTab) {
+                                    WalletsSubTab.EWALLETS -> "Add e-wallet"
+                                    WalletsSubTab.CARDS -> "Add card"
+                                    WalletsSubTab.CASH -> "Add cash"
+                                }
                                 KartaDestination.SUBSCRIPTIONS.route -> "Add subscription"
-                                KartaDestination.CARDS.route -> "Add card"
                                 else -> "Add expense"
                             }
                         )
@@ -367,7 +406,6 @@ fun KartaNavHost(
                             onCategoryFilterSelected = viewModel::selectCategoryFilter,
                             onClearCategoryFilter = viewModel::clearCategoryFilter,
                             onExecuteTransfer = viewModel::executeTransfer,
-                            onVerifyPin = authRepository::verifyPin,
                             onAddCoolingItem = viewModel::addCoolingItem,
                             onSkipWishlistItem = viewModel::skipWishlistItem,
                             onBuyWishlistItem = { item, paymentSelection ->
@@ -377,53 +415,93 @@ fun KartaNavHost(
                             onRestoreWishlistItem = viewModel::restoreWishlistItem,
                             onMarkSplitPaid = viewModel::markSplitPaid,
                             onRetry = viewModel::retry,
+                            onLogSimulatedExpense = { amount, title, paymentSelection ->
+                                pendingSimulatorExpense = PendingSimulatorExpense(amount, title, paymentSelection)
+                                showAddExpenseSheet = true
+                            },
+                            onNavigateToWallets = {
+                                navController.navigate(KartaDestination.WALLETS.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = false }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onNavigateToSubscriptions = {
+                                navController.navigate(KartaDestination.SUBSCRIPTIONS.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = false }
+                                    launchSingleTop = true
+                                }
+                            },
+                            isInitialSyncing = isInitialSyncing,
                             openWishlistSignal = openImpulseHoldSignal,
                             onConsumeWishlistSignal = onConsumeImpulseHoldSignal
                         )
                     }
 
-                    composable(KartaDestination.CASH.route) {
+                    composable(KartaDestination.WALLETS.route) {
                         val cashViewModel: CashViewModel = viewModel(
                             factory = CashViewModel.provideFactory(cashRepository)
                         )
-                        val uiState by cashViewModel.uiState.collectAsStateWithLifecycle()
+                        val cashUiState by cashViewModel.uiState.collectAsStateWithLifecycle()
 
-                        CashScreen(
-                            uiState = uiState,
-                            onOpenAddCash = { showAddCashSheet = true },
-                            onDeleteCashEntry = cashViewModel::deleteCashEntry
-                        )
-                    }
-
-                    composable(KartaDestination.EWALLETS.route) {
                         val eWalletViewModel: EWalletViewModel = viewModel(
                             factory = EWalletViewModel.provideFactory(eWalletRepository)
                         )
-                        val uiState by eWalletViewModel.uiState.collectAsStateWithLifecycle()
+                        val eWalletUiState by eWalletViewModel.uiState.collectAsStateWithLifecycle()
 
-                        EWalletScreen(
-                            uiState = uiState,
-                            onUpdateBalance = eWalletViewModel::updateBalance,
-                            onDeleteEWallet = eWalletViewModel::deleteEWallet
-                        )
-                    }
-
-                    composable(KartaDestination.CARDS.route) {
                         val cardsViewModel: CardsViewModel = viewModel(
                             factory = CardsViewModel.provideFactory(cardRepository)
                         )
-                        val summaries by cardsViewModel.cardSummaries.collectAsStateWithLifecycle()
+                        val cardSummaries by cardsViewModel.cardSummaries.collectAsStateWithLifecycle()
 
-                        CardsScreen(
-                            summaries = summaries,
+                        WalletsScreen(
+                            activeSubTab = activeWalletsSubTab,
+                            onSubTabSelected = { activeWalletsSubTab = it },
+                            cashUiState = cashUiState,
+                            cashCardLabel = userPrefs.cashCardLabel,
+                            cashColorStartHex = userPrefs.cashColorStartHex,
+                            cashColorEndHex = userPrefs.cashColorEndHex,
+                            cashUseCustomColor = userPrefs.cashUseCustomColor,
+                            onUpdateCashCard = { label, startHex, endHex, useCustom ->
+                                coroutineScope.launch {
+                                    preferencesRepository.setCashCardLabel(label)
+                                    preferencesRepository.setCashCardColor(startHex, endHex, useCustom)
+                                }
+                            },
+                            onOpenAddCash = { showAddCashSheet = true },
+                            onDeleteCashEntry = cashViewModel::deleteCashEntry,
+                            eWalletUiState = eWalletUiState,
+                            onEWalletClick = { eWalletId ->
+                                navController.navigate("ewallet_detail/$eWalletId")
+                            },
+                            cardSummaries = cardSummaries,
                             showAddDialog = showAddCardDialog,
-                            onOpenAddDialog = { showAddCardDialog = true },
-                            onDismissAddDialog = { showAddCardDialog = false },
+                            onOpenAddCardDialog = { showAddCardDialog = true },
+                            onDismissAddCardDialog = { showAddCardDialog = false },
                             onCardClick = { cardId ->
                                 navController.navigate("card_detail/$cardId")
                             },
                             onAddCard = cardsViewModel::addCard,
-                            onDeleteCard = cardsViewModel::deleteCard
+                            onDeleteCard = cardsViewModel::deleteCard,
+                            isInitialSyncing = isInitialSyncing
+                        )
+                    }
+
+                    composable(
+                        route = EWALLET_DETAIL_ROUTE,
+                        arguments = listOf(navArgument("eWalletId") { type = NavType.StringType })
+                    ) { backStackEntry ->
+                        val eWalletId = backStackEntry.arguments?.getString("eWalletId") ?: return@composable
+                        val eWalletViewModel: EWalletViewModel = viewModel(
+                            factory = EWalletViewModel.provideFactory(eWalletRepository)
+                        )
+                        val detail by eWalletViewModel.observeEWalletDetail(eWalletId)
+                            .collectAsStateWithLifecycle(initialValue = null)
+
+                        EWalletDetailScreen(
+                            detail = detail,
+                            onUpdateDetails = eWalletViewModel::updateEWalletDetails,
+                            onDeleteEWallet = eWalletViewModel::deleteEWallet,
+                            onBackClick = { navController.popBackStack() }
                         )
                     }
 
@@ -441,6 +519,8 @@ fun KartaNavHost(
                         CardDetailScreen(
                             detail = detail,
                             onUpdateDebitBalance = cardsViewModel::updateDebitCardBalance,
+                            onUpdateCardDetails = cardsViewModel::updateCardDetails,
+                            onDeleteCard = cardsViewModel::deleteCard,
                             onBackClick = { navController.popBackStack() }
                         )
                     }
@@ -458,7 +538,8 @@ fun KartaNavHost(
                         SubscriptionsScreen(
                             uiState = uiState,
                             onUpdateSubscription = subscriptionsViewModel::updateSubscription,
-                            onDeleteSubscription = subscriptionsViewModel::deleteSubscription
+                            onDeleteSubscription = subscriptionsViewModel::deleteSubscription,
+                            isInitialSyncing = isInitialSyncing
                         )
                     }
 
@@ -481,7 +562,6 @@ fun KartaNavHost(
                             state = state,
                             onThemeModeSelected = settingsViewModel::setThemeMode,
                             onAccentColorSelected = settingsViewModel::setAccentColor,
-                            onCurrencySelected = settingsViewModel::setCurrency,
                             onBudgetCycleSelected = settingsViewModel::setBudgetCycle,
                             onSmartCaptureToggle = settingsViewModel::setSmartCaptureEnabled,
                             onSmartCaptureAutoLogToggle = settingsViewModel::setSmartCaptureAutoLog,
@@ -494,7 +574,8 @@ fun KartaNavHost(
                             onSyncAndSignOut = settingsViewModel::syncAndSignOut,
                             onSignOutAnyway = settingsViewModel::confirmSignOutAnyway,
                             onDismissSignOutDialog = settingsViewModel::dismissSignOutDialog,
-                            onClearTransientMessages = settingsViewModel::clearTransientMessages
+                            onClearTransientMessages = settingsViewModel::clearTransientMessages,
+                            onReplayIntro = { isReplayingIntro = true }
                         )
                     }
                 }
@@ -524,6 +605,16 @@ fun KartaNavHost(
                     paymentSelection = pending.paymentSelection
                 )
                 pendingWishlistBuy = null
+            }
+        }
+        LaunchedEffect(pendingSimulatorExpense) {
+            pendingSimulatorExpense?.let { sim ->
+                addExpenseViewModel.prefillFromSimulator(
+                    amount = sim.amount,
+                    title = sim.title,
+                    paymentSelection = sim.paymentSelection
+                )
+                pendingSimulatorExpense = null
             }
         }
         LaunchedEffect(activeNotificationDraft) {
@@ -559,6 +650,27 @@ fun KartaNavHost(
         AddEWalletSheet(
             onDismiss = { showAddEWalletSheet = false },
             onConfirm = eWalletViewModel::addEWallet
+        )
+    }
+
+    if (isReplayingIntro) {
+        val replayViewModel: OnboardingViewModel = viewModel(
+            factory = OnboardingViewModel.provideFactory(
+                preferencesRepository = preferencesRepository,
+                cashRepository = cashRepository,
+                eWalletRepository = eWalletRepository
+            )
+        )
+        LaunchedEffect(Unit) {
+            replayViewModel.resetForReplay()
+        }
+        OnboardingScreen(
+            viewModel = replayViewModel,
+            isSignedIn = isSignedIn,
+            signedInUsername = username,
+            isReplayMode = true,
+            onCompleted = { isReplayingIntro = false },
+            onSignInClick = { isReplayingIntro = false }
         )
     }
 

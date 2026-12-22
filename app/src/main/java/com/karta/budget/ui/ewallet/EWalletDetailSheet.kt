@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -37,15 +38,20 @@ import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.settings.LocalAppCurrency
+import com.karta.budget.ui.theme.KartaError
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
+import com.karta.budget.ui.wallets.CardColorPickerSheet
+import com.karta.budget.ui.wallets.WalletCardThemes
 import java.math.BigDecimal
 
 @Composable
 fun EWalletDetailSheet(
     walletWithSpend: EWalletWithSpend,
     onDismiss: () -> Unit,
-    onSaveBalance: (Double) -> Unit
+    onSaveBalance: (Double) -> Unit,
+    onSaveColor: (startHex: String?, endHex: String?, useCustomColor: Boolean) -> Unit = { _, _, _ -> },
+    onDeleteWallet: (() -> Unit)? = null
 ) {
     val currency = LocalAppCurrency.current
     val focusManager = LocalFocusManager.current
@@ -62,6 +68,7 @@ fun EWalletDetailSheet(
 
     var balanceInput by remember(walletWithSpend.eWallet.id) { mutableStateOf(initialBalance) }
     var balanceError by remember(walletWithSpend.eWallet.id) { mutableStateOf<String?>(null) }
+    var showColorPicker by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
     val isDirty = balanceInput != initialBalance
@@ -168,6 +175,30 @@ fun EWalletDetailSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    OutlinedButton(
+                        onClick = { showColorPicker = true },
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 44.dp)
+                    ) {
+                        Text("Customize Color", maxLines = 1)
+                    }
+                    if (onDeleteWallet != null) {
+                        TextButton(
+                            onClick = onDeleteWallet,
+                            shape = CircleShape,
+                            modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                        ) {
+                            Text("Delete", color = KartaError)
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     TextButton(
                         onClick = {
                             if (isDirty) {
@@ -212,6 +243,19 @@ fun EWalletDetailSheet(
                 }
             }
         }
+    }
+
+    if (showColorPicker) {
+        CardColorPickerSheet(
+            cardTitle = walletWithSpend.eWallet.displayName(),
+            cardBadge = "E-WALLET",
+            presetTheme = WalletCardThemes.forEWallet(walletWithSpend.eWallet.provider),
+            initialStartHex = walletWithSpend.eWallet.customColorStartHex,
+            initialEndHex = walletWithSpend.eWallet.customColorEndHex,
+            initialUseCustom = walletWithSpend.eWallet.useCustomColor,
+            onDismiss = { showColorPicker = false },
+            onSave = onSaveColor
+        )
     }
 
     if (showDiscardDialog) {

@@ -27,7 +27,10 @@ data class CardSyncDto(
     val cutOffDay: Int? = null,
     val dueDay: Int? = null,
     val updatedAt: Long,
-    val isDeleted: Boolean
+    val isDeleted: Boolean,
+    val customColorStartHex: String? = null,
+    val customColorEndHex: String? = null,
+    val useCustomColor: Boolean = false
 )
 
 data class EWalletSyncDto(
@@ -37,7 +40,10 @@ data class EWalletSyncDto(
     val balance: Double,
     val createdAt: Long,
     val updatedAt: Long,
-    val isDeleted: Boolean
+    val isDeleted: Boolean,
+    val customColorStartHex: String? = null,
+    val customColorEndHex: String? = null,
+    val useCustomColor: Boolean = false
 )
 
 data class ExpenseSyncDto(
@@ -87,7 +93,10 @@ data class TransferSyncDto(
     val note: String?,
     val createdAt: Long,
     val updatedAt: Long,
-    val isDeleted: Boolean
+    val isDeleted: Boolean,
+    val customColorStartHex: String? = null,
+    val customColorEndHex: String? = null,
+    val useCustomColor: Boolean = false
 )
 
 data class WishlistSyncDto(
@@ -99,7 +108,10 @@ data class WishlistSyncDto(
     val unlockAt: Long,
     val createdAt: Long,
     val updatedAt: Long,
-    val isDeleted: Boolean
+    val isDeleted: Boolean,
+    val customColorStartHex: String? = null,
+    val customColorEndHex: String? = null,
+    val useCustomColor: Boolean = false
 )
 
 data class SplitSyncDto(
@@ -112,7 +124,10 @@ data class SplitSyncDto(
     val paidToId: String?,
     val createdAt: Long,
     val updatedAt: Long,
-    val isDeleted: Boolean
+    val isDeleted: Boolean,
+    val customColorStartHex: String? = null,
+    val customColorEndHex: String? = null,
+    val useCustomColor: Boolean = false
 )
 
 data class SyncPushRequest(

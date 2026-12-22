@@ -16,7 +16,10 @@ data class EWalletEntity(
     val balance: Double,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+    val customColorStartHex: String? = null,
+    val customColorEndHex: String? = null,
+    val useCustomColor: Boolean = false
 ) {
     fun displayName(): String = if (label.isNullOrBlank()) provider else "$provider • $label"
 

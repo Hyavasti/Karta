@@ -24,7 +24,7 @@ class ExpirationDateVisualTransformation : VisualTransformation {
                     offset <= 1 -> offset
                     offset <= 4 -> offset + 1
                     else -> formatted.length
-                }.coerceAtMost(formatted.length)
+                }.coerceIn(0, formatted.length)
             }
 
             override fun transformedToOriginal(offset: Int): Int {
@@ -32,7 +32,7 @@ class ExpirationDateVisualTransformation : VisualTransformation {
                     offset <= 2 -> offset
                     offset <= 5 -> offset - 1
                     else -> raw.length
-                }.coerceAtMost(raw.length)
+                }.coerceIn(0, raw.length)
             }
         }
 

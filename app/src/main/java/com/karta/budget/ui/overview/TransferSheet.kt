@@ -37,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -46,8 +45,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.fragment.app.FragmentActivity
-import com.karta.budget.data.auth.BiometricAuthHelper
 import com.karta.budget.data.local.dao.EWalletWithSpend
 import com.karta.budget.data.local.entity.TransferEntity
 import com.karta.budget.domain.model.CardSummary
@@ -71,8 +68,6 @@ fun TransferSheet(
     eWallets: List<EWalletWithSpend>,
     cards: List<CardSummary>,
     transfers: List<TransferEntity>,
-    isBiometricEnabled: Boolean,
-    onVerifyPin: suspend (String) -> Result<Unit>,
     onDismiss: () -> Unit,
     onConfirmTransfer: (
         fromType: String,
@@ -85,7 +80,6 @@ fun TransferSheet(
     ) -> Unit
 ) {
     val currency = LocalAppCurrency.current
-    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -145,7 +139,7 @@ fun TransferSheet(
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showHistorySheet by remember { mutableStateOf(false) }
     var pendingDraft by remember { mutableStateOf<TransferDraft?>(null) }
-    var showPinDialog by remember { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
     var insufficientFundsData by remember { mutableStateOf<Triple<Double, String, Double>?>(null) }
 
     val isDirty = amountInput.isNotBlank() || feeInput.isNotBlank() || noteInput.isNotBlank()
@@ -493,50 +487,14 @@ fun TransferSheet(
     }
 
     val activeDraft = pendingDraft
-    if (activeDraft != null && !showPinDialog) {
+    if (activeDraft != null) {
         TransferConfirmDialog(
             draft = activeDraft,
-            onEdit = { pendingDraft = null },
+            isSubmitting = isSubmitting,
+            onCancel = { pendingDraft = null },
             onConfirmTransfer = {
-                val activity = context as? FragmentActivity
-                val canUseBiometric = isBiometricEnabled &&
-                    activity != null &&
-                    BiometricAuthHelper.isBiometricAvailable(activity)
-
-                if (canUseBiometric && activity != null) {
-                    BiometricAuthHelper.authenticate(
-                        activity = activity,
-                        title = "Approve Transfer",
-                        subtitle = "Confirm moving ${currency.format(activeDraft.totalDeducted)}",
-                        negativeButtonText = "Use MPIN",
-                        onSuccess = {
-                            onConfirmTransfer(
-                                activeDraft.fromType,
-                                activeDraft.fromId,
-                                activeDraft.toType,
-                                activeDraft.toId,
-                                activeDraft.amount,
-                                activeDraft.feeAmount,
-                                activeDraft.note
-                            )
-                            pendingDraft = null
-                            onDismiss()
-                        },
-                        onFallbackToPin = { showPinDialog = true },
-                        onError = { showPinDialog = true }
-                    )
-                } else {
-                    showPinDialog = true
-                }
-            }
-        )
-    }
-
-    if (activeDraft != null && showPinDialog) {
-        TransferPinVerificationDialog(
-            totalDeductedFormatted = currency.format(activeDraft.totalDeducted),
-            onVerifyPin = onVerifyPin,
-            onVerified = {
+                if (isSubmitting) return@TransferConfirmDialog
+                isSubmitting = true
                 onConfirmTransfer(
                     activeDraft.fromType,
                     activeDraft.fromId,
@@ -546,13 +504,8 @@ fun TransferSheet(
                     activeDraft.feeAmount,
                     activeDraft.note
                 )
-                showPinDialog = false
                 pendingDraft = null
                 onDismiss()
-            },
-            onDismiss = {
-                showPinDialog = false
-                pendingDraft = null
             }
         )
     }

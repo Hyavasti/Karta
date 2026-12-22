@@ -31,14 +31,11 @@ class ImpulseNotificationReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val dao = AppDatabase.getInstance(appContext).wishlistDao()
-                val existing = dao.getById(itemId)
-                if (existing != null && !existing.isDeleted && existing.status == WishlistEntity.STATUS_COOLING) {
-                    dao.upsert(
-                        existing.copy(
-                            status = WishlistEntity.STATUS_SKIPPED,
-                            updatedAt = System.currentTimeMillis()
-                        )
-                    )
+                val updatedRows = dao.markSkippedIfCooling(
+                    itemId = itemId,
+                    updatedAt = System.currentTimeMillis()
+                )
+                if (updatedRows > 0) {
                     UserPreferencesRepository(appContext).markPendingSync()
                     ReminderScheduler.cancelImpulseReminder(appContext, itemId)
                 }

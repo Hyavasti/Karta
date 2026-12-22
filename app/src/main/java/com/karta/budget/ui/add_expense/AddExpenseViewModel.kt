@@ -14,6 +14,7 @@ import com.karta.budget.data.repository.WishlistRepository
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.PaymentMethodType
+import com.karta.budget.ui.overview.AffordabilityCalculator
 import com.karta.budget.ui.overview.ImpulsePaymentSelection
 import com.karta.budget.ui.settings.UserPreferencesRepository
 import java.util.Locale
@@ -108,7 +109,26 @@ class AddExpenseViewModel(
             return
         }
 
-        _state.update { it.copy(step = AddExpenseStep.CLASSIFY_AND_CARD) }
+        val totalAmount = current.amountInput.toDoubleOrNull() ?: 0.0
+        val friendsTotal = if (current.isSplitEnabled) current.splitShares.sumOf { it.amount } else 0.0
+        val requiredAmount = AffordabilityCalculator.roundCentavos((totalAmount - friendsTotal).coerceAtLeast(0.0))
+
+        val validCardId = current.selectedCardId?.takeIf { cardId ->
+            val summary = current.cardSummaries.firstOrNull { it.card.id == cardId }
+            summary != null && summary.remainingLimit >= requiredAmount
+        }
+        val validEWalletId = current.selectedEWalletId?.takeIf { walletId ->
+            val wallet = current.availableEWallets.firstOrNull { it.eWallet.id == walletId }
+            wallet != null && wallet.availableBalance >= requiredAmount
+        }
+
+        _state.update {
+            it.copy(
+                step = AddExpenseStep.CLASSIFY_AND_CARD,
+                selectedCardId = validCardId,
+                selectedEWalletId = validEWalletId
+            )
+        }
     }
 
     fun backToStepOne() {
@@ -172,10 +192,7 @@ class AddExpenseViewModel(
         _state.update {
             it.copy(
                 isSplitEnabled = enabled,
-                splitFriendNameInput = if (enabled) it.splitFriendNameInput else "",
-                splitFriendAmountInput = if (enabled) it.splitFriendAmountInput else "",
                 splitInputError = null,
-                splitShares = if (enabled) it.splitShares else emptyList(),
                 saveError = null
             )
         }
@@ -234,6 +251,56 @@ class AddExpenseViewModel(
         }
     }
 
+    fun prefillFromSimulator(
+        amount: Double,
+        title: String,
+        paymentSelection: ImpulsePaymentSelection
+    ) {
+        val formatted = String.format(Locale.US, "%.2f", amount.coerceAtLeast(1.0))
+        val sanitizedPrice = InputSanitizers.sanitizeDecimalAmount(formatted)
+        _state.update { current ->
+            val (resolvedType, resolvedCardId, resolvedEWalletId) =
+                resolvePaymentSelection(current, paymentSelection)
+            current.copy(
+                step = AddExpenseStep.DETAILS,
+                pendingWishlistItemId = null,
+                titleInput = InputSanitizers.sanitizeExpenseTitle(title),
+                amountInput = sanitizedPrice,
+                selectedPaymentType = resolvedType,
+                selectedCardId = resolvedCardId,
+                selectedEWalletId = resolvedEWalletId,
+                amountError = null,
+                titleError = null,
+                paymentMethodError = null
+            )
+        }
+    }
+
+    private fun resolvePaymentSelection(
+        current: AddExpenseState,
+        paymentSelection: ImpulsePaymentSelection?
+    ): Triple<PaymentMethodType, Long?, String?> {
+        return when (paymentSelection) {
+            is ImpulsePaymentSelection.Card -> {
+                val exists = current.availableCards.any { it.id == paymentSelection.cardId }
+                if (exists) {
+                    Triple(PaymentMethodType.CARD, paymentSelection.cardId, null)
+                } else {
+                    Triple(PaymentMethodType.CASH, null, null)
+                }
+            }
+            is ImpulsePaymentSelection.EWallet -> {
+                val exists = current.availableEWallets.any { it.eWallet.id == paymentSelection.eWalletId }
+                if (exists) {
+                    Triple(PaymentMethodType.EWALLET, null, paymentSelection.eWalletId)
+                } else {
+                    Triple(PaymentMethodType.CASH, null, null)
+                }
+            }
+            ImpulsePaymentSelection.Cash, null -> Triple(PaymentMethodType.CASH, null, null)
+        }
+    }
+
     fun prefillForWishlist(
         wishlistItemId: String,
         title: String,
@@ -243,40 +310,8 @@ class AddExpenseViewModel(
         val formatted = String.format(Locale.US, "%.2f", price.coerceAtLeast(1.0))
         val sanitizedPrice = InputSanitizers.sanitizeDecimalAmount(formatted)
         _state.update { current ->
-            val resolvedType: PaymentMethodType
-            val resolvedCardId: Long?
-            val resolvedEWalletId: String?
-            when (paymentSelection) {
-                is ImpulsePaymentSelection.Card -> {
-                    val exists = current.availableCards.any { it.id == paymentSelection.cardId }
-                    if (exists) {
-                        resolvedType = PaymentMethodType.CARD
-                        resolvedCardId = paymentSelection.cardId
-                        resolvedEWalletId = null
-                    } else {
-                        resolvedType = PaymentMethodType.CASH
-                        resolvedCardId = null
-                        resolvedEWalletId = null
-                    }
-                }
-                is ImpulsePaymentSelection.EWallet -> {
-                    val exists = current.availableEWallets.any { it.eWallet.id == paymentSelection.eWalletId }
-                    if (exists) {
-                        resolvedType = PaymentMethodType.EWALLET
-                        resolvedCardId = null
-                        resolvedEWalletId = paymentSelection.eWalletId
-                    } else {
-                        resolvedType = PaymentMethodType.CASH
-                        resolvedCardId = null
-                        resolvedEWalletId = null
-                    }
-                }
-                ImpulsePaymentSelection.Cash, null -> {
-                    resolvedType = PaymentMethodType.CASH
-                    resolvedCardId = null
-                    resolvedEWalletId = null
-                }
-            }
+            val (resolvedType, resolvedCardId, resolvedEWalletId) =
+                resolvePaymentSelection(current, paymentSelection)
             current.copy(
                 step = AddExpenseStep.DETAILS,
                 pendingWishlistItemId = wishlistItemId,
@@ -344,7 +379,7 @@ class AddExpenseViewModel(
         } else {
             0.0
         }
-        val yourShare = totalAmount - friendsTotal
+        val yourShare = AffordabilityCalculator.roundCentavos(totalAmount - friendsTotal)
         if (yourShare < 1.0) {
             _state.update { it.copy(saveError = "Friends' shares must be less than total price") }
             return
@@ -408,8 +443,16 @@ class AddExpenseViewModel(
                     null
                 }
 
-                val savedExpenseId = expenseRepository.saveExpense(
-                    ExpenseEntity(
+                val splitList = if (current.isSplitEnabled && current.splitShares.isNotEmpty()) {
+                    current.splitShares.map {
+                        it.personName to AffordabilityCalculator.roundCentavos(it.amount)
+                    }
+                } else {
+                    emptyList()
+                }
+
+                expenseRepository.saveExpenseAtomically(
+                    expense = ExpenseEntity(
                         title = current.titleInput.trim(),
                         amount = amount,
                         category = current.selectedCategory,
@@ -417,19 +460,10 @@ class AddExpenseViewModel(
                         cardId = current.selectedCardId,
                         eWalletId = current.selectedEWalletId,
                         customCategoryLabel = customLabel
-                    )
+                    ),
+                    splitShares = splitList,
+                    wishlistItemId = current.pendingWishlistItemId
                 )
-
-                if (current.isSplitEnabled && current.splitShares.isNotEmpty()) {
-                    splitRepository.createSplits(
-                        expenseId = savedExpenseId,
-                        shares = current.splitShares.map { it.personName to it.amount }
-                    )
-                }
-
-                current.pendingWishlistItemId?.let { wishlistId ->
-                    wishlistRepository.markBoughtById(wishlistId)
-                }
 
                 preferencesRepository?.setLastPaymentMethod(
                     paymentType = current.selectedPaymentType.name,
