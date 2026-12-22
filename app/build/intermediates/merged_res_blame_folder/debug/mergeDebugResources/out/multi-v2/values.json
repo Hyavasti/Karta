@@ -21,11 +21,9 @@
                 {
                     "source": "S:\\Projects\\Karta\\app\\src\\main\\res\\values\\strings.xml",
                     "from": {
-                        "startLines": "-1,4,3",
-                        "startColumns": "-1,4,4",
-                        "startOffsets": "-1,165,98",
-                        "endColumns": "-1,74,66",
-                        "endOffsets": "-1,235,160"
+                        "startLines": "-1,-1,-1",
+                        "startColumns": "-1,-1,-1",
+                        "startOffsets": "-1,-1,-1"
                     },
                     "to": {
                         "startLines": "346,440,441",
@@ -253,9 +251,11 @@
                 {
                     "source": "S:\\Projects\\Karta\\app\\src\\main\\res\\values\\ic_launcher_background.xml",
                     "from": {
-                        "startLines": "-1",
-                        "startColumns": "-1",
-                        "startOffsets": "-1"
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "56",
+                        "endOffsets": "107"
                     },
                     "to": {
                         "startLines": "80",

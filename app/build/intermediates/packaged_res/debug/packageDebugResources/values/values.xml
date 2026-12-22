@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#12121A</color>
+    <color name="ic_launcher_background">#241768</color>
     <string name="app_name">Karta</string>
     <string name="shortcut_add_expense_long">Add Expense to Karta</string>
     <string name="shortcut_add_expense_short">Add Expense</string>
