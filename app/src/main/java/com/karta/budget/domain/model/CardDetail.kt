@@ -10,5 +10,6 @@ import com.karta.budget.data.local.entity.SubscriptionEntity
 data class CardDetail(
     val summary: CardSummary,
     val subscriptions: List<SubscriptionEntity>,
-    val expenses: List<ExpenseEntity>
+    val expenses: List<ExpenseEntity>,
+    val transactions: List<AccountTransaction> = emptyList()
 )

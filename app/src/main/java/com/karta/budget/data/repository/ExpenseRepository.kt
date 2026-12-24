@@ -51,6 +51,9 @@ class ExpenseRepository(
     fun observeExpensesForCard(cardId: Long): Flow<List<ExpenseEntity>> =
         expenseDao.observeExpensesForCard(cardId)
 
+    suspend fun findLatestCategoryForTitle(title: String): ExpenseCategory? =
+        expenseDao.findLatestCategoryForTitle(title)
+
     suspend fun saveExpense(expense: ExpenseEntity): Long {
         val id = expenseDao.upsert(
             expense.copy(

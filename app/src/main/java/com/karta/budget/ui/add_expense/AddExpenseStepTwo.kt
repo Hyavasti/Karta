@@ -1,13 +1,8 @@
 package com.karta.budget.ui.add_expense
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -33,13 +27,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -49,24 +40,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.ui.components.PaymentMethodSelector
 import com.karta.budget.ui.components.PaymentMethodType
+import com.karta.budget.ui.overview.AffordabilityCalculator
 import com.karta.budget.ui.settings.LocalAppCurrency
 import com.karta.budget.ui.theme.KartaHairlineBorderWidth
 import com.karta.budget.ui.theme.KartaNumericTextStyles
 import com.karta.budget.ui.theme.KartaSuccess
-import com.karta.budget.ui.theme.accentColor
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -91,57 +79,9 @@ fun AddExpenseStepTwo(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Category",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ExpenseCategory.entries.forEach { category ->
-                    SelectablePill(
-                        label = category.displayName,
-                        dotColor = category.accentColor(),
-                        icon = com.karta.budget.ui.components.KartaIcons.categoryIcon(category),
-                        isSelected = state.selectedCategory == category,
-                        onClick = { onCategorySelected(category) }
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = state.selectedCategory == ExpenseCategory.OTHER,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                OutlinedTextField(
-                    value = state.customCategoryInput,
-                    onValueChange = onCustomCategoryChange,
-                    placeholder = { Text("Specify category, e.g., Pet Care, Gifts") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
-                )
-            }
-        }
-
         val totalAmount = state.amountInput.toDoubleOrNull() ?: 0.0
         val friendsTotal = if (state.isSplitEnabled) state.splitShares.sumOf { it.amount } else 0.0
-        val requiredAmount = com.karta.budget.ui.overview.AffordabilityCalculator
+        val requiredAmount = AffordabilityCalculator
             .roundCentavos((totalAmount - friendsTotal).coerceAtLeast(0.0))
 
         PaymentMethodSelector(
@@ -186,7 +126,6 @@ fun AddExpenseStepTwo(
                 val keyboardController = LocalSoftwareKeyboardController.current
                 val splitBringIntoViewRequester = remember { BringIntoViewRequester() }
                 val coroutineScope = rememberCoroutineScope()
-                val totalAmount = state.amountInput.toDoubleOrNull() ?: 0.0
                 val yourShare = (totalAmount - state.splitShares.sumOf { it.amount }).coerceAtLeast(0.0)
 
                 Surface(
@@ -294,7 +233,7 @@ fun AddExpenseStepTwo(
                                 placeholder = { Text("Share") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(
-                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                                    keyboardType = KeyboardType.Decimal,
                                     imeAction = ImeAction.Done
                                 ),
                                 keyboardActions = KeyboardActions(
@@ -350,53 +289,6 @@ fun AddExpenseStepTwo(
                 text = state.saveError,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-}
-
-@Composable
-private fun SelectablePill(
-    label: String,
-    dotColor: Color?,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        border = if (isSelected) null else BorderStroke(KartaHairlineBorderWidth, MaterialTheme.colorScheme.outline),
-        modifier = Modifier
-            .defaultMinSize(minHeight = 36.dp)
-            .semantics { selected = isSelected }
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else (dotColor ?: MaterialTheme.colorScheme.onSurfaceVariant),
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            } else if (dotColor != null) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

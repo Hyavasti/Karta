@@ -50,6 +50,7 @@ import com.karta.budget.data.local.entity.EWalletEntity
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.domain.model.EWalletDetail
 import com.karta.budget.domain.validation.InputSanitizers
+import com.karta.budget.ui.components.AccountTransactionListItem
 import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.components.EditableDetailRow
 import com.karta.budget.ui.components.ExpenseListItem
@@ -415,19 +416,19 @@ fun EWalletDetailScreen(
             item(key = "ewallet_history_header") {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Transaction History (${detail.expenses.size})",
+                    text = "Transaction History (${detail.transactions.size})",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
 
-            if (detail.expenses.isEmpty()) {
+            if (detail.transactions.isEmpty()) {
                 item(key = "ewallet_history_empty") {
-                    EWalletEmptySectionCard("No expenses recorded on this e-wallet yet.")
+                    EWalletEmptySectionCard("No transactions recorded on this e-wallet yet.")
                 }
             } else {
-                items(detail.expenses, key = { "exp_${it.id}" }) { expense ->
-                    ExpenseListItem(expense = expense, cardTag = wallet.displayName())
+                items(detail.transactions, key = { it.key }) { tx ->
+                    AccountTransactionListItem(transaction = tx)
                 }
             }
         }

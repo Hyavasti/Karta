@@ -11,5 +11,6 @@ import com.karta.budget.data.local.entity.SubscriptionEntity
 data class EWalletDetail(
     val walletWithSpend: EWalletWithSpend,
     val subscriptions: List<SubscriptionEntity>,
-    val expenses: List<ExpenseEntity>
+    val expenses: List<ExpenseEntity>,
+    val transactions: List<AccountTransaction> = emptyList()
 )

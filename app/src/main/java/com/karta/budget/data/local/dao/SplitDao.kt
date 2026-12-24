@@ -29,4 +29,17 @@ interface SplitDao {
 
     @Query("SELECT * FROM splits WHERE isDeleted = 0 ORDER BY createdAt DESC")
     fun observeAllSplits(): Flow<List<SplitEntity>>
+
+    @Query(
+        """
+        SELECT * FROM splits
+        WHERE isDeleted = 0 AND isPaid = 1
+            AND paidToType = :accountType AND paidToId = :accountId
+        ORDER BY updatedAt DESC
+        """
+    )
+    fun observePaidSplitsForAccount(
+        accountType: String,
+        accountId: String
+    ): Flow<List<SplitEntity>>
 }

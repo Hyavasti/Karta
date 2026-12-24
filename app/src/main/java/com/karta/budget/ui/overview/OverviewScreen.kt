@@ -75,7 +75,7 @@ fun OverviewScreen(
     onSkipWishlistItem: (WishlistEntity) -> Unit,
     onBuyWishlistItem: (WishlistEntity, ImpulsePaymentSelection?) -> Unit,
     onRestoreWishlistItem: (WishlistEntity) -> Unit,
-    onMarkSplitPaid: (SplitEntity, String, String?) -> Unit,
+    onMarkSplitPaid: (SplitEntity, String, String?, Double) -> Unit,
     onRetry: () -> Unit,
     onLogSimulatedExpense: (Double, String, ImpulsePaymentSelection) -> Unit = { _, _, _ -> },
     onNavigateToWallets: () -> Unit = {},
@@ -101,6 +101,7 @@ fun OverviewScreen(
     var showSafeToSpendBreakdown by remember { mutableStateOf(false) }
     var showTransferSheet by remember { mutableStateOf(false) }
     var showWishlistSheet by remember { mutableStateOf(false) }
+    var showOwedToMeSheet by remember { mutableStateOf(false) }
     var pendingHoldPrefill by remember { mutableStateOf<Pair<Double, String>?>(null) }
 
     LaunchedEffect(openWishlistSignal) {
@@ -177,8 +178,7 @@ fun OverviewScreen(
                         item(key = "owed_to_me_land") {
                             OwedToMeCard(
                                 unpaidSplits = uiState.unpaidSplits,
-                                eWallets = uiState.eWalletsWithSpend,
-                                onMarkPaid = onMarkSplitPaid,
+                                onClick = { showOwedToMeSheet = true },
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
@@ -328,8 +328,7 @@ fun OverviewScreen(
                     item(key = "owed_to_me") {
                         OwedToMeCard(
                             unpaidSplits = uiState.unpaidSplits,
-                            eWallets = uiState.eWalletsWithSpend,
-                            onMarkPaid = onMarkSplitPaid,
+                            onClick = { showOwedToMeSheet = true },
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
@@ -447,6 +446,16 @@ fun OverviewScreen(
         )
     }
 
+    if (showOwedToMeSheet) {
+        OwedToMeSheet(
+            unpaidSplits = uiState.unpaidSplits,
+            eWallets = uiState.eWalletsWithSpend,
+            cards = uiState.cardSummaries,
+            onMarkPaid = onMarkSplitPaid,
+            onDismiss = { showOwedToMeSheet = false }
+        )
+    }
+
     if (showTransferSheet) {
         TransferSheet(
             availableCash = uiState.availableCashBalance,
@@ -543,7 +552,6 @@ private fun DonutChartCard(
     val categoryOptions = buildList {
         add(OverviewCategoryFilter.All)
         ExpenseCategory.entries.forEach { add(OverviewCategoryFilter.Standard(it)) }
-        customOtherLabels.forEach { add(OverviewCategoryFilter.CustomOther(it)) }
     }
 
     Surface(

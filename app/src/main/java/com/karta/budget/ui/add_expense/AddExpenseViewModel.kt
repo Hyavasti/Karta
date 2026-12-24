@@ -11,6 +11,7 @@ import com.karta.budget.data.repository.EWalletRepository
 import com.karta.budget.data.repository.ExpenseRepository
 import com.karta.budget.data.repository.SplitRepository
 import com.karta.budget.data.repository.WishlistRepository
+import com.karta.budget.domain.ExpenseCategoryClassifier
 import com.karta.budget.domain.model.ExpenseCategory
 import com.karta.budget.domain.validation.InputSanitizers
 import com.karta.budget.ui.components.PaymentMethodType
@@ -122,12 +123,38 @@ class AddExpenseViewModel(
             wallet != null && wallet.availableBalance >= requiredAmount
         }
 
-        _state.update {
-            it.copy(
-                step = AddExpenseStep.CLASSIFY_AND_CARD,
-                selectedCardId = validCardId,
-                selectedEWalletId = validEWalletId
-            )
+        viewModelScope.launch {
+            val suggestedCategory = if (!current.hasUserManuallyPickedCategory) {
+                runCatching {
+                    ExpenseCategoryClassifier.suggestCategory(
+                        title = trimmedTitle,
+                        lookupHistoryCategory = expenseRepository::findLatestCategoryForTitle
+                    )
+                }.getOrNull()
+            } else {
+                null
+            }
+
+            _state.update { latest ->
+                val resolvedCategory = if (!latest.hasUserManuallyPickedCategory && suggestedCategory != null) {
+                    suggestedCategory
+                } else {
+                    latest.selectedCategory
+                }
+                val autoDetected = !latest.hasUserManuallyPickedCategory && suggestedCategory != null
+                latest.copy(
+                    step = AddExpenseStep.CLASSIFY_AND_CARD,
+                    selectedCardId = validCardId,
+                    selectedEWalletId = validEWalletId,
+                    selectedCategory = resolvedCategory,
+                    isCategoryAutoDetected = autoDetected,
+                    customCategoryInput = if (resolvedCategory == ExpenseCategory.OTHER) {
+                        latest.customCategoryInput
+                    } else {
+                        ""
+                    }
+                )
+            }
         }
     }
 
@@ -139,6 +166,8 @@ class AddExpenseViewModel(
         _state.update {
             it.copy(
                 selectedCategory = category,
+                hasUserManuallyPickedCategory = true,
+                isCategoryAutoDetected = false,
                 customCategoryInput = if (category == ExpenseCategory.OTHER) it.customCategoryInput else ""
             )
         }
@@ -437,7 +466,18 @@ class AddExpenseViewModel(
                     chosenDate.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()
                 }
 
-                val customLabel = if (current.selectedCategory == ExpenseCategory.OTHER) {
+                val resolvedCategory = if (!current.hasUserManuallyPickedCategory) {
+                    runCatching {
+                        ExpenseCategoryClassifier.suggestCategory(
+                            title = current.titleInput.trim(),
+                            lookupHistoryCategory = expenseRepository::findLatestCategoryForTitle
+                        )
+                    }.getOrDefault(current.selectedCategory)
+                } else {
+                    current.selectedCategory
+                }
+
+                val customLabel = if (resolvedCategory == ExpenseCategory.OTHER) {
                     current.customCategoryInput.trim().takeIf { it.isNotEmpty() }
                 } else {
                     null
@@ -455,7 +495,7 @@ class AddExpenseViewModel(
                     expense = ExpenseEntity(
                         title = current.titleInput.trim(),
                         amount = amount,
-                        category = current.selectedCategory,
+                        category = resolvedCategory,
                         timestamp = expenseTimestamp,
                         cardId = current.selectedCardId,
                         eWalletId = current.selectedEWalletId,

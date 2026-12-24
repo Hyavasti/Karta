@@ -122,7 +122,7 @@ fun AddExpenseBottomSheet(
                             text = if (state.step == AddExpenseStep.DETAILS) {
                                 "New Expense"
                             } else {
-                                "Category & Card"
+                                "Payment & Split"
                             },
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,

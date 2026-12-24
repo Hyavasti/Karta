@@ -125,6 +125,16 @@ interface ExpenseDao {
 
     @Query(
         """
+        SELECT category FROM expenses
+        WHERE isDeleted = 0 AND LOWER(TRIM(title)) = LOWER(TRIM(:title))
+        ORDER BY timestamp DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findLatestCategoryForTitle(title: String): ExpenseCategory?
+
+    @Query(
+        """
         SELECT * FROM expenses
         WHERE isDeleted = 0 AND cardId IS NULL AND eWalletId IS NULL
         ORDER BY timestamp DESC

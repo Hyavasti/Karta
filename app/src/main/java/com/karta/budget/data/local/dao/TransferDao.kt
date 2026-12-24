@@ -26,4 +26,18 @@ interface TransferDao {
 
     @Query("SELECT * FROM transfers WHERE isDeleted = 0 ORDER BY createdAt DESC")
     fun observeAllTransfers(): Flow<List<TransferEntity>>
+
+    @Query(
+        """
+        SELECT * FROM transfers
+        WHERE isDeleted = 0
+            AND ((fromType = :accountType AND fromId = :accountId)
+                OR (toType = :accountType AND toId = :accountId))
+        ORDER BY createdAt DESC
+        """
+    )
+    fun observeTransfersForAccount(
+        accountType: String,
+        accountId: String
+    ): Flow<List<TransferEntity>>
 }

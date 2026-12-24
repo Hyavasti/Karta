@@ -25,6 +25,8 @@ import com.karta.budget.data.local.dao.SubscriptionDao;
 import com.karta.budget.data.local.dao.SubscriptionDao_Impl;
 import com.karta.budget.data.local.dao.TransferDao;
 import com.karta.budget.data.local.dao.TransferDao_Impl;
+import com.karta.budget.data.local.dao.WalletAdjustmentDao;
+import com.karta.budget.data.local.dao.WalletAdjustmentDao_Impl;
 import com.karta.budget.data.local.dao.WishlistDao;
 import com.karta.budget.data.local.dao.WishlistDao_Impl;
 import java.lang.Class;
@@ -59,10 +61,12 @@ public final class AppDatabase_Impl extends AppDatabase {
 
   private volatile SplitDao _splitDao;
 
+  private volatile WalletAdjustmentDao _walletAdjustmentDao;
+
   @Override
   @NonNull
   protected SupportSQLiteOpenHelper createOpenHelper(@NonNull final DatabaseConfiguration config) {
-    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(10) {
+    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(11) {
       @Override
       public void createAllTables(@NonNull final SupportSQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `cards` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cardName` TEXT NOT NULL, `lastFourDigits` TEXT NOT NULL, `spendingLimit` REAL NOT NULL, `accentHex` TEXT NOT NULL, `expirationDate` TEXT NOT NULL, `cardType` TEXT NOT NULL, `cutOffDay` INTEGER, `dueDay` INTEGER, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `customColorStartHex` TEXT, `customColorEndHex` TEXT, `useCustomColor` INTEGER NOT NULL)");
@@ -81,8 +85,10 @@ public final class AppDatabase_Impl extends AppDatabase {
         db.execSQL("CREATE TABLE IF NOT EXISTS `transfers` (`id` TEXT NOT NULL, `fromType` TEXT NOT NULL, `fromId` TEXT, `toType` TEXT NOT NULL, `toId` TEXT, `amount` REAL NOT NULL, `feeAmount` REAL NOT NULL, `note` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE TABLE IF NOT EXISTS `wishlist` (`id` TEXT NOT NULL, `itemName` TEXT NOT NULL, `price` REAL NOT NULL, `category` TEXT NOT NULL, `status` TEXT NOT NULL, `unlockAt` INTEGER NOT NULL, `reasonTag` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE TABLE IF NOT EXISTS `splits` (`id` TEXT NOT NULL, `expenseId` INTEGER NOT NULL, `personName` TEXT NOT NULL, `owedAmount` REAL NOT NULL, `isPaid` INTEGER NOT NULL, `paidToType` TEXT, `paidToId` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `wallet_adjustments` (`id` TEXT NOT NULL, `accountType` TEXT NOT NULL, `accountId` TEXT NOT NULL, `amountDelta` REAL NOT NULL, `title` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_wallet_adjustments_accountType_accountId` ON `wallet_adjustments` (`accountType`, `accountId`)");
         db.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)");
-        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '841639a1f32d2f4e9f2aea9f63ed8598')");
+        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8eec6cd22246d19b723e239d1046c80d')");
       }
 
       @Override
@@ -95,6 +101,7 @@ public final class AppDatabase_Impl extends AppDatabase {
         db.execSQL("DROP TABLE IF EXISTS `transfers`");
         db.execSQL("DROP TABLE IF EXISTS `wishlist`");
         db.execSQL("DROP TABLE IF EXISTS `splits`");
+        db.execSQL("DROP TABLE IF EXISTS `wallet_adjustments`");
         final List<? extends RoomDatabase.Callback> _callbacks = mCallbacks;
         if (_callbacks != null) {
           for (RoomDatabase.Callback _callback : _callbacks) {
@@ -313,9 +320,26 @@ public final class AppDatabase_Impl extends AppDatabase {
                   + " Expected:\n" + _infoSplits + "\n"
                   + " Found:\n" + _existingSplits);
         }
+        final HashMap<String, TableInfo.Column> _columnsWalletAdjustments = new HashMap<String, TableInfo.Column>(6);
+        _columnsWalletAdjustments.put("id", new TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWalletAdjustments.put("accountType", new TableInfo.Column("accountType", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWalletAdjustments.put("accountId", new TableInfo.Column("accountId", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWalletAdjustments.put("amountDelta", new TableInfo.Column("amountDelta", "REAL", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWalletAdjustments.put("title", new TableInfo.Column("title", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsWalletAdjustments.put("timestamp", new TableInfo.Column("timestamp", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        final HashSet<TableInfo.ForeignKey> _foreignKeysWalletAdjustments = new HashSet<TableInfo.ForeignKey>(0);
+        final HashSet<TableInfo.Index> _indicesWalletAdjustments = new HashSet<TableInfo.Index>(1);
+        _indicesWalletAdjustments.add(new TableInfo.Index("index_wallet_adjustments_accountType_accountId", false, Arrays.asList("accountType", "accountId"), Arrays.asList("ASC", "ASC")));
+        final TableInfo _infoWalletAdjustments = new TableInfo("wallet_adjustments", _columnsWalletAdjustments, _foreignKeysWalletAdjustments, _indicesWalletAdjustments);
+        final TableInfo _existingWalletAdjustments = TableInfo.read(db, "wallet_adjustments");
+        if (!_infoWalletAdjustments.equals(_existingWalletAdjustments)) {
+          return new RoomOpenHelper.ValidationResult(false, "wallet_adjustments(com.karta.budget.data.local.entity.WalletAdjustmentEntity).\n"
+                  + " Expected:\n" + _infoWalletAdjustments + "\n"
+                  + " Found:\n" + _existingWalletAdjustments);
+        }
         return new RoomOpenHelper.ValidationResult(true, null);
       }
-    }, "841639a1f32d2f4e9f2aea9f63ed8598", "1175cd9697a3ca8209052651f31c2d78");
+    }, "8eec6cd22246d19b723e239d1046c80d", "48e51d1e2d8812242a9061e71cc248c9");
     final SupportSQLiteOpenHelper.Configuration _sqliteConfig = SupportSQLiteOpenHelper.Configuration.builder(config.context).name(config.name).callback(_openCallback).build();
     final SupportSQLiteOpenHelper _helper = config.sqliteOpenHelperFactory.create(_sqliteConfig);
     return _helper;
@@ -326,7 +350,7 @@ public final class AppDatabase_Impl extends AppDatabase {
   protected InvalidationTracker createInvalidationTracker() {
     final HashMap<String, String> _shadowTablesMap = new HashMap<String, String>(0);
     final HashMap<String, Set<String>> _viewTables = new HashMap<String, Set<String>>(0);
-    return new InvalidationTracker(this, _shadowTablesMap, _viewTables, "cards","ewallets","expenses","subscriptions","cash_entries","transfers","wishlist","splits");
+    return new InvalidationTracker(this, _shadowTablesMap, _viewTables, "cards","ewallets","expenses","subscriptions","cash_entries","transfers","wishlist","splits","wallet_adjustments");
   }
 
   @Override
@@ -350,6 +374,7 @@ public final class AppDatabase_Impl extends AppDatabase {
       _db.execSQL("DELETE FROM `transfers`");
       _db.execSQL("DELETE FROM `wishlist`");
       _db.execSQL("DELETE FROM `splits`");
+      _db.execSQL("DELETE FROM `wallet_adjustments`");
       super.setTransactionSuccessful();
     } finally {
       super.endTransaction();
@@ -375,6 +400,7 @@ public final class AppDatabase_Impl extends AppDatabase {
     _typeConvertersMap.put(TransferDao.class, TransferDao_Impl.getRequiredConverters());
     _typeConvertersMap.put(WishlistDao.class, WishlistDao_Impl.getRequiredConverters());
     _typeConvertersMap.put(SplitDao.class, SplitDao_Impl.getRequiredConverters());
+    _typeConvertersMap.put(WalletAdjustmentDao.class, WalletAdjustmentDao_Impl.getRequiredConverters());
     return _typeConvertersMap;
   }
 
@@ -501,6 +527,20 @@ public final class AppDatabase_Impl extends AppDatabase {
           _splitDao = new SplitDao_Impl(this);
         }
         return _splitDao;
+      }
+    }
+  }
+
+  @Override
+  public WalletAdjustmentDao walletAdjustmentDao() {
+    if (_walletAdjustmentDao != null) {
+      return _walletAdjustmentDao;
+    } else {
+      synchronized(this) {
+        if(_walletAdjustmentDao == null) {
+          _walletAdjustmentDao = new WalletAdjustmentDao_Impl(this);
+        }
+        return _walletAdjustmentDao;
       }
     }
   }

@@ -979,6 +979,46 @@ public final class ExpenseDao_Impl implements ExpenseDao {
   }
 
   @Override
+  public Object findLatestCategoryForTitle(final String title,
+      final Continuation<? super ExpenseCategory> $completion) {
+    final String _sql = "\n"
+            + "        SELECT category FROM expenses\n"
+            + "        WHERE isDeleted = 0 AND LOWER(TRIM(title)) = LOWER(TRIM(?))\n"
+            + "        ORDER BY timestamp DESC\n"
+            + "        LIMIT 1\n"
+            + "        ";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
+    int _argIndex = 1;
+    _statement.bindString(_argIndex, title);
+    final CancellationSignal _cancellationSignal = DBUtil.createCancellationSignal();
+    return CoroutinesRoom.execute(__db, false, _cancellationSignal, new Callable<ExpenseCategory>() {
+      @Override
+      @Nullable
+      public ExpenseCategory call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final ExpenseCategory _result;
+          if (_cursor.moveToFirst()) {
+            final String _tmp;
+            if (_cursor.isNull(0)) {
+              _tmp = null;
+            } else {
+              _tmp = _cursor.getString(0);
+            }
+            _result = __expenseCategoryConverter.toCategory(_tmp);
+          } else {
+            _result = null;
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+          _statement.release();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
   public Flow<List<ExpenseEntity>> observeCashExpenses() {
     final String _sql = "\n"
             + "        SELECT * FROM expenses\n"

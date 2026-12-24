@@ -51,6 +51,7 @@ import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.domain.model.CardDetail
 import com.karta.budget.domain.model.CardSummary
 import com.karta.budget.domain.validation.InputSanitizers
+import com.karta.budget.ui.components.AccountTransactionListItem
 import com.karta.budget.ui.components.DiscardChangesDialog
 import com.karta.budget.ui.components.EditableDetailRow
 import com.karta.budget.ui.components.ExpenseListItem
@@ -482,18 +483,18 @@ fun CardDetailScreen(
                 ) {
                     item(key = "history_header") {
                         Text(
-                            text = "Expense History (${detail.expenses.size})",
+                            text = "Transaction History (${detail.transactions.size})",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                     }
-                    if (detail.expenses.isEmpty()) {
+                    if (detail.transactions.isEmpty()) {
                         item(key = "history_empty") {
-                            SectionEmptyCard("No expenses recorded on this card yet.")
+                            SectionEmptyCard("No transactions recorded on this card yet.")
                         }
                     } else {
-                        items(detail.expenses, key = { "exp_${it.id}" }) { expense ->
-                            ExpenseListItem(expense = expense, cardTag = cardTag)
+                        items(detail.transactions, key = { it.key }) { tx ->
+                            AccountTransactionListItem(transaction = tx)
                         }
                     }
                 }
@@ -561,25 +562,22 @@ fun CardDetailScreen(
                     item(key = "history_header") {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Expense History (${detail.expenses.size})",
+                            text = "Transaction History (${detail.transactions.size})",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                     }
 
-                    if (detail.expenses.isEmpty()) {
+                    if (detail.transactions.isEmpty()) {
                         item(key = "history_empty") {
-                            SectionEmptyCard("No expenses recorded on this card yet.")
+                            SectionEmptyCard("No transactions recorded on this card yet.")
                         }
                     } else {
                         items(
-                            items = detail.expenses,
-                            key = { expense -> "exp_${expense.id}" }
-                        ) { expense ->
-                            ExpenseListItem(
-                                expense = expense,
-                                cardTag = cardTag
-                            )
+                            items = detail.transactions,
+                            key = { tx -> tx.key }
+                        ) { tx ->
+                            AccountTransactionListItem(transaction = tx)
                         }
                     }
                 }

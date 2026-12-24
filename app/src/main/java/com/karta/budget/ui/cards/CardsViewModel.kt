@@ -101,8 +101,9 @@ class CardsViewModel(
             } else {
                 newLimitOrBalance
             }
-            cardRepository.saveCard(
-                summary.card.copy(
+            cardRepository.updateCardDetails(
+                summary = summary,
+                updatedCard = summary.card.copy(
                     cardName = cardName.trim(),
                     lastFourDigits = lastFourDigits.trim(),
                     expirationDate = expirationDate.trim(),
@@ -112,7 +113,8 @@ class CardsViewModel(
                     customColorStartHex = customColorStartHex,
                     customColorEndHex = customColorEndHex,
                     useCustomColor = useCustomColor
-                )
+                ),
+                newDisplayedBalanceOrLimit = newLimitOrBalance
             )
         }
     }

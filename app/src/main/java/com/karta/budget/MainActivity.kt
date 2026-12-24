@@ -94,6 +94,7 @@ class MainActivity : FragmentActivity() {
             cardDao = database.cardDao(),
             expenseDao = database.expenseDao(),
             subscriptionDao = database.subscriptionDao(),
+            database = database,
             onLocalMutation = cloudSyncRepository::triggerAutoPush
         )
         val cashRepository = CashRepository(
@@ -106,6 +107,7 @@ class MainActivity : FragmentActivity() {
             eWalletDao = database.eWalletDao(),
             expenseDao = database.expenseDao(),
             subscriptionDao = database.subscriptionDao(),
+            database = database,
             onLocalMutation = cloudSyncRepository::triggerAutoPush
         )
         val subscriptionRepository = SubscriptionRepository(

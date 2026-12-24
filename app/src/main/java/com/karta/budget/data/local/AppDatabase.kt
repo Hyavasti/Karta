@@ -16,6 +16,7 @@ import com.karta.budget.data.local.dao.ExpenseDao
 import com.karta.budget.data.local.dao.SplitDao
 import com.karta.budget.data.local.dao.SubscriptionDao
 import com.karta.budget.data.local.dao.TransferDao
+import com.karta.budget.data.local.dao.WalletAdjustmentDao
 import com.karta.budget.data.local.dao.WishlistDao
 import com.karta.budget.data.local.entity.CardEntity
 import com.karta.budget.data.local.entity.CashEntryEntity
@@ -24,6 +25,7 @@ import com.karta.budget.data.local.entity.ExpenseEntity
 import com.karta.budget.data.local.entity.SplitEntity
 import com.karta.budget.data.local.entity.SubscriptionEntity
 import com.karta.budget.data.local.entity.TransferEntity
+import com.karta.budget.data.local.entity.WalletAdjustmentEntity
 import com.karta.budget.data.local.entity.WishlistEntity
 
 /**
@@ -39,9 +41,10 @@ import com.karta.budget.data.local.entity.WishlistEntity
         CashEntryEntity::class,
         TransferEntity::class,
         WishlistEntity::class,
-        SplitEntity::class
+        SplitEntity::class,
+        WalletAdjustmentEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 @TypeConverters(
@@ -58,6 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transferDao(): TransferDao
     abstract fun wishlistDao(): WishlistDao
     abstract fun splitDao(): SplitDao
+    abstract fun walletAdjustmentDao(): WalletAdjustmentDao
 
     companion object {
         private const val DATABASE_NAME = "karta_budget.db"
@@ -180,6 +184,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS wallet_adjustments (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        accountType TEXT NOT NULL,
+                        accountId TEXT NOT NULL,
+                        amountDelta REAL NOT NULL,
+                        title TEXT NOT NULL,
+                        timestamp INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_wallet_adjustments_account ON wallet_adjustments(accountType, accountId)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -197,7 +221,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_6_7,
                         MIGRATION_7_8,
                         MIGRATION_8_9,
-                        MIGRATION_9_10
+                        MIGRATION_9_10,
+                        MIGRATION_10_11
                     )
                     .build()
                     .also { db ->

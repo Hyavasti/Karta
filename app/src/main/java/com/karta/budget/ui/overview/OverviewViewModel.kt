@@ -305,9 +305,14 @@ class OverviewViewModel(
         }
     }
 
-    fun markSplitPaid(split: SplitEntity, paidToType: String, paidToId: String?) {
+    fun markSplitPaid(
+        split: SplitEntity,
+        paidToType: String,
+        paidToId: String?,
+        paidAmount: Double = split.owedAmount
+    ) {
         viewModelScope.launch {
-            splitRepository.markSplitPaid(split, paidToType, paidToId)
+            splitRepository.markSplitPaid(split, paidToType, paidToId, paidAmount)
         }
     }
 

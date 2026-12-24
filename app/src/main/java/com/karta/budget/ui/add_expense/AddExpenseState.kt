@@ -37,6 +37,8 @@ data class AddExpenseState(
     val titleError: String? = null,
     val selectedCategory: ExpenseCategory = ExpenseCategory.FOOD,
     val customCategoryInput: String = "",
+    val hasUserManuallyPickedCategory: Boolean = false,
+    val isCategoryAutoDetected: Boolean = false,
     val selectedPaymentType: PaymentMethodType = PaymentMethodType.CASH,
     val selectedCardId: Long? = null,
     val selectedEWalletId: String? = null,
